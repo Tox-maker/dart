@@ -1,0 +1,77 @@
+// Spielregeln. Der ganze Spielstand wird aus der Liste der Ereignisse berechnet, dadurch sind Rückgängig und Korrigieren einfach.
+'use strict';
+const RUNDE_ZIELE = [...Array(20).keys()].map(i => i + 1).concat(25);
+const CRICKET = [20, 19, 18, 17, 16, 15, 25];
+
+// spiel: { modus: 301|501|701|'uhr'|'cricket', doppel: bool, namen: [], ereignisse: [{art:'dart',feld:{...}}, {art:'weiter'}] }
+function berechnen(spiel) {
+  const uhr = spiel.modus === 'uhr', cricket = spiel.modus === 'cricket', startwert = uhr || cricket ? 0 : spiel.modus;
+  const spieler = spiel.namen.map(name => ({ name, rest: startwert, legs: 0, punkte: 0, darts: 0, beste: 0, s180: 0, treffer: 0, marken: {} }));
+  let runde = 1, leg = 1;
+  let dran = 0, anfang = 0;
+  const neu = () => ({ start: spieler[dran].rest, darts: [], fertig: false, bust: false, sieg: false, summe: 0 });
+  let zug = neu();
+  spiel.ereignisse.forEach((e, nr) => {
+    const s = spieler[dran];
+    if (e.art === 'dart') {
+      if (zug.fertig) return;
+      zug.darts.push({ ...e, nr });
+      if (uhr) {
+        if (e.feld.zahl === RUNDE_ZIELE[s.rest]) { s.rest++; s.treffer++; zug.summe++; }
+        if (s.rest >= RUNDE_ZIELE.length) zug.sieg = zug.fertig = true;
+      } else if (cricket) { // rest = Punkte, marken = Treffer je Zahl
+        const z = e.feld.zahl;
+        if (CRICKET.includes(z)) {
+          const vor = s.marken[z] || 0, neuM = Math.min(3, vor + e.feld.mal), ueber = vor + e.feld.mal - neuM;
+          s.marken[z] = neuM; s.treffer += neuM - vor;
+          if (ueber && spieler.some(x => x !== s && (x.marken[z] || 0) < 3)) { s.rest += ueber * z; s.treffer += ueber; zug.summe += ueber * z; }
+        }
+        if (CRICKET.every(x => s.marken[x] === 3) && spieler.every(x => x.rest <= s.rest)) zug.sieg = zug.fertig = true;
+      } else {
+        const rest = s.rest - e.feld.wert;
+        if (rest < 0 || (spiel.doppel && (rest === 1 || (rest === 0 && e.feld.mal !== 2)))) { zug.bust = zug.fertig = true; s.rest = zug.start; zug.summe = 0; }
+        else { s.rest = rest; zug.summe += e.feld.wert; if (!rest) zug.sieg = zug.fertig = true; }
+      }
+      if (zug.darts.length === 3) zug.fertig = true;
+    } else {
+      s.punkte += zug.summe; s.darts += zug.sieg ? zug.darts.length : 3;
+      s.beste = Math.max(s.beste, zug.summe);
+      if (!uhr && !cricket && zug.summe === 180) s.s180++;
+      if (zug.sieg) {
+        s.legs++;
+        spieler.forEach(x => { x.rest = startwert; x.marken = {}; }); runde = 1; leg++;
+        anfang = (anfang + 1) % spieler.length; dran = anfang;
+      } else { dran = (dran + 1) % spieler.length; if (dran === anfang) runde++; }
+      zug = neu();
+    }
+  });
+  return { spieler, dran, zug, uhr, cricket, runde, leg };
+}
+
+const _alle = (() => {
+  const l = [];
+  for (const m of [3, 2, 1]) for (let z = 20; z >= 1; z--) l.push({ name: 'SDT'[m - 1].replace('S', '') + z, zahl: z, mal: m, wert: z * m });
+  l.push({ name: 'Bull', zahl: 25, mal: 2, wert: 50 }, { name: '25', zahl: 25, mal: 1, wert: 25 });
+  return l;
+})();
+const _lieblinge = [20, 16, 8, 12, 18, 10, 4, 14, 6, 2].map(z => 'D' + z);
+// Vorschlag zum Ausmachen mit möglichst wenigen Darts, sonst null
+function ausmachen(rest, darts, doppel) {
+  if (rest < 1 || rest > 60 * darts || (doppel && rest < 2)) return null;
+  const letzte = _alle.filter(f => doppel ? f.mal === 2 : true);
+  const note = f => (doppel ? (_lieblinge.includes(f.name) ? _lieblinge.indexOf(f.name) : f.name === 'Bull' ? 25 : 14) : [0, 8, 6][f.mal - 1]);
+  const vor = f => f.mal === 1 ? (f.wert === 25 ? 5 : 0) : f.mal === 3 ? (f.zahl >= 17 ? 3 + (20 - f.zahl) * .5 : 6 + (20 - f.zahl) * .4) : 9;
+  for (let n = 1; n <= darts; n++) {
+    let best = null;
+    const suche = (r, k, weg, kosten) => {
+      if (k === 1) {
+        for (const f of letzte) if (f.wert === r && (!best || kosten + note(f) < best.kosten)) best = { kosten: kosten + note(f), weg: [...weg, f.name] };
+        return;
+      }
+      for (const f of _alle) if (r - f.wert > 0 && r - f.wert <= 60 * (k - 1)) suche(r - f.wert, k - 1, [...weg, f], kosten + vor(f));
+    };
+    suche(rest, n, [], 0);
+    if (best) return best.weg.map(w => w.name || w);
+  }
+  return null;
+}

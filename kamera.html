@@ -1,0 +1,247 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"><title>Dart Kamera</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#1d1d1d;color:#f4ebdc;font:16px/1.35 "Avenir Next",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#buehne{position:fixed;inset:0;touch-action:none}#video,#demo,#linien{position:absolute}
+#linien{z-index:2}
+.leiste{position:fixed;z-index:3;left:env(safe-area-inset-left);right:env(safe-area-inset-right);display:flex;gap:10px;align-items:center;padding:12px 16px}
+#oben{top:env(safe-area-inset-top)}#unten{bottom:env(safe-area-inset-bottom);flex-wrap:wrap;pointer-events:none}#unten button{pointer-events:auto}#hinweis{position:absolute;left:16px;bottom:72px;width:min(210px,40vw);font-size:14px}
+.chip{background:rgba(29,29,29,.82);padding:8px 14px;border-radius:10px}
+#status{font-weight:700}#treffer{font:400 44px/1 Bebas,"DIN Condensed","Arial Narrow",sans-serif;margin-left:auto}
+#treffer:empty,#stand:empty,#hinweis:empty{display:none}
+button{font:inherit;font-weight:700;color:#f4ebdc;background:#4a4a4a;border:0;border-radius:10px;min-height:48px;padding:0 18px}
+button.rot{background:#eda526;color:#2b2b2b}#code{font:400 34px/1 Bebas,"DIN Condensed",sans-serif;letter-spacing:.12em;width:8.2em;height:52px;margin-left:10px;padding:0 14px;border:0;border-radius:8px;background:#fff;color:#2b2b2b;-webkit-user-select:text;user-select:text;text-transform:uppercase}
+#start{position:fixed;inset:0;z-index:5;background:#bd302f;display:grid;place-content:center;gap:16px;padding:28px;max-width:100%}
+#start h1{font:400 60px/1 Bebas,"DIN Condensed","Arial Narrow",sans-serif;margin:0}#start p{margin:0;max-width:34em}
+#lupe{position:fixed;z-index:4;width:150px;height:150px;border-radius:50%;border:3px solid #f4ebdc;top:calc(env(safe-area-inset-top) + 64px);display:none}
+#helfer{position:fixed;z-index:3;inset:auto 0 0 0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:rgba(29,29,29,.88);display:flex;align-items:center;gap:20px}
+#pfeil{font:800 76px/1 system-ui;color:#ffd23f;min-width:84px;text-align:center}#pfeil:empty{display:none}
+#ansage{font:400 clamp(30px,5.4vw,50px)/1.1 Bebas,"DIN Condensed","Arial Narrow",sans-serif;flex:1}#helfer.gut{background:#1d7a4c}#helfer.gut #pfeil{color:#fff}
+[hidden]{display:none!important}
+</style></head><body>
+<div id="buehne"><video id="video" playsinline muted></video><canvas id="linien"></canvas></div><canvas id="lupe" width="150" height="150"></canvas>
+<div class="leiste" id="oben"><span class="chip" id="status">Startet</span><span class="chip" id="stand"></span><span class="chip" id="treffer"></span></div>
+<div class="leiste" id="unten"><span class="chip" id="hinweis"></span><button id="fertig" class="rot" hidden>Punkte passen</button><button id="nochmal" hidden>Nochmal suchen</button><button id="eichen" hidden>Neu aufstellen</button><button id="leer" hidden>Scheibe ist leer</button></div>
+<div id="helfer" hidden><span id="pfeil" aria-hidden="true"></span><span id="ansage" role="status"></span><button id="hand">Von Hand</button></div>
+<div id="start"><h1>Handy als Kamera</h1>
+<p>Stell das Stativ schräg vor die Scheibe, Handy quer, Hauptkamera zur Scheibe. Zieh vorher alle Darts raus.</p>
+<p>Danach sage ich dir an, wohin du es schieben sollst. Mach dafür den Ton an.</p><label>Code vom iPad <input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="rot" id="los">Kamera starten</button><p id="fehler" role="alert"></p></div>
+<script src="schrift.js"></script><script src="erkennung.js"></script><script src="peerjs.js"></script><script src="verbindung.js"></script><script src="aufstellen.js"></script><script src="szene.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id), demo = new URLSearchParams(location.search).has('demo');
+const linien = $('linien'), g = linien.getContext('2d'), klein = document.createElement('canvas'), gross = document.createElement('canvas');
+const gk = klein.getContext('2d', { willReadFrequently: true }), gg = gross.getContext('2d', { willReadFrequently: true });
+let auf = null, quelle, B = 0, H = 0, punkte = null, eichen = false, zieht = -1, treffer = [], passt = { x: 0, y: 0, s: 1 }, online = false, zustand = 'einrichten';
+
+const netz = new Netz('handy', m => {
+  if (m.art === 'stand') $('stand').textContent = m.text;
+  if (m.art === 'neu' && !eichen && !auf) { erkenner.neueRunde(); treffer = []; zustand = erkenner.ziehen ? 'ziehen' : 'warten'; melden(); $('treffer').textContent = ''; zeichnen(); }
+  if (m.art === 'leer' && !eichen && !auf) $('leer').click();
+  if (m.art === 'hallo') melden();
+}, ok => { online = ok; anzeigen(); if (ok && quelle) { melden(); mitteSenden(); } });
+// Code vom iPad: aus dem QR-Link, sonst vom letzten Mal, sonst von Hand
+const reinCode = t => (t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+let code = reinCode(location.hash.slice(1)) || localStorage.getItem('code') || '';
+$('code').value = code;
+if (code.length === 8) { localStorage.setItem('code', code); netz.start(code); }
+function mitteSenden() {
+  if (!punkte || eichen || auf) return;
+  const h = homographie(EICHPUNKTE, punkte), m = abbilden(h, 0, 0);
+  netz.senden({ art: 'mitte', b: B, x: m.x, y: m.y, r: Math.max(...punkte.map(p => Math.hypot(p.x - m.x, p.y - m.y))) });
+}
+const TEXT = { aufstellen: 'Aufstellen', einrichten: 'Einrichten', warten: 'Prüft Scheibe', bereit: 'Bereit', dart: 'Bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
+function anzeigen() { $('status').textContent = online ? TEXT[zustand] : 'Suche das iPad'; }
+function melden() { netz.senden({ art: 'kamera', zustand, info: erkenner.info, hilfe: auf && auf.jetzt ? { text: auf.jetzt.text, pfeil: auf.jetzt.pfeil } : null }); anzeigen(); }
+setInterval(() => { if (quelle) melden(); }, 5000);
+const erkenner = new Erkenner(m => {
+  if (m.art === 'dart') {
+    const nr = Date.now();
+    treffer.push(m); $('treffer').textContent = m.feld.name === '0' ? 'Daneben' : m.feld.name;
+    netz.senden({ art: 'dart', nr, x: +m.x.toFixed(1), y: +m.y.toFixed(1), feld: m.feld.name, unsicher: m.feld.rand < 1.5 });
+  }
+  if (m.art === 'geleert') { treffer = []; $('treffer').textContent = ''; netz.senden({ art: 'geleert' }); }
+  const neu = m.art === 'geleert' ? 'bereit' : m.art;
+  if (neu !== zustand) { zustand = neu; melden(); }
+  zeichnen();
+});
+function sagen(t) {
+  if (!window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t); u.lang = 'de-DE'; speechSynthesis.speak(u);
+}
+$('los').onclick = async () => {
+  const c = reinCode($('code').value);
+  if (c.length !== 8) { $('fehler').textContent = 'Bitte den Code vom iPad eingeben, er hat 8 Zeichen.'; return; }
+  if (c !== code || !netz.code) { code = c; localStorage.setItem('code', c); netz.start(c); }
+  sagen('Ich suche die Scheibe.');
+  try {
+    if (demo) {
+      window.stelle = ort => { window.szene = new Szene({ ort, f: 1575, breite: 1920, hoehe: 1080 }); };
+      stelle([0, 0, 1300]);
+      quelle = document.createElement('canvas'); quelle.width = 1920; quelle.height = 1080; quelle.id = 'demo'; $('video').replaceWith(quelle); netz.bild(quelle.captureStream(15));
+    } else {
+      if (!navigator.mediaDevices) throw new Error('Die Seite muss mit https:// geöffnet sein.');
+      const strom = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+      quelle = $('video'); quelle.srcObject = strom; await quelle.play(); netz.bild(strom);
+      strom.getVideoTracks()[0].onended = () => { $('start').hidden = false; $('fehler').textContent = 'Die Kamera wurde beendet. Bitte neu starten.'; };
+    }
+    $('start').hidden = true; wachHalten(); groesse();
+    if (!window.lauf) window.lauf = setInterval(schritt, 120);
+  } catch (e) {
+    $('fehler').textContent = e.name === 'NotAllowedError' ? 'Kamera nicht erlaubt. In Safari links neben der Adresse auf das Seitenmenü tippen, Website-Einstellungen, Kamera: Erlauben.' : 'Kamera startet nicht: ' + e.message;
+  }
+};
+
+function groesse() {
+  const b = quelle.videoWidth || (demo && quelle.width), h = quelle.videoHeight || (demo && quelle.height);
+  if (!b) return false;
+  if (b !== B || h !== H) {
+    B = b; H = h; gross.width = B; gross.height = H; klein.width = 320; klein.height = Math.round(320 * H / B);
+    let alt = null;
+    try { alt = JSON.parse(localStorage.getItem('eichung' + (demo ? 'demo' : '') + B + 'x' + H)); } catch (e) {}
+    punkte = alt || EICHPUNKTE.map((e, i) => ({ x: B / 2 + H * .36 * [.16, .99, -.16, -.99][i], y: H / 2 + H * .36 * [-.99, .16, .99, -.16][i] }));
+    aufStart();
+  }
+  layout();
+  return true;
+}
+function layout() {
+  if (!B) return;
+  const s = Math.min(innerWidth / B, innerHeight / H), x = (innerWidth - B * s) / 2, y = (innerHeight - H * s) / 2;
+  passt = { x, y, s };
+  for (const e of [quelle, linien]) Object.assign(e.style, { left: x + 'px', top: y + 'px', width: B * s + 'px', height: H * s + 'px' });
+  const d = devicePixelRatio || 1;
+  linien.width = B * s * d; linien.height = H * s * d;
+  zeichnen();
+}
+addEventListener('resize', layout);
+
+// ---------- Aufstell-Helfer ----------
+const mess = document.createElement('canvas'), gm = mess.getContext('2d', { willReadFrequently: true });
+function aufStart() {
+  auf = { zeit: 0, art: '', mal: 0, gut: 0, gesagt: '', wann: 0, jetzt: null, fund: null };
+  eichen = false; zustand = 'aufstellen'; mess.width = 960; mess.height = Math.round(960 * H / B);
+  $('unten').hidden = true; $('helfer').hidden = false; $('helfer').className = ''; $('pfeil').textContent = ''; $('ansage').textContent = 'Ich suche die Scheibe.'; $('treffer').textContent = '';
+  melden(); zeichnen();
+}
+function aufSchritt() {
+  const t = performance.now();
+  if (t - auf.zeit < 300) return;
+  auf.zeit = t;
+  gm.drawImage(quelle, 0, 0, mess.width, mess.height);
+  const f = findeScheibe(gm.getImageData(0, 0, mess.width, mess.height)), a = anweisung(f, mess.width, mess.height, auf.gut > 0);
+  auf.fund = f && f.h ? f : null;
+  auf.mal = a.art === auf.art ? auf.mal + 1 : 1; auf.art = a.art;
+  auf.gut = a.art === 'gut' ? auf.gut + 1 : 0;
+  zeichnen();
+  if (auf.mal < 3) return; // erst reden, wenn das Stativ kurz ruhig steht
+  const neu = !auf.jetzt || auf.jetzt.text !== a.text;
+  auf.jetzt = a;
+  $('pfeil').textContent = a.pfeil; $('ansage').textContent = a.text; $('helfer').className = a.art === 'gut' ? 'gut' : '';
+  if (neu) melden();
+  if ((auf.gesagt !== a.art && t - auf.wann > 2500) || t - auf.wann > 8000) { auf.gesagt = a.art; auf.wann = t; sagen(a.text); }
+  if (auf.gut >= 6) aufFertig();
+}
+function aufFertig() {
+  const s = B / mess.width, h = auf.fund.h.map((k, i) => i < 6 ? k * s : k);
+  gg.drawImage(quelle, 0, 0, B, H);
+  const genau = verfeinern(gg.getImageData(0, 0, B, H), h);
+  if (!genau) { auf.gut = 0; return; }
+  punkte = genau.punkte; sagen('Perfekt! Schau, ob das Gitter auf den Drähten liegt, und tipp dann auf Punkte passen.');
+  eichStart('Gefunden! Liegt das Gitter genau auf den Drähten? Sonst die 4 Punkte nachziehen.');
+}
+$('hand').onclick = () => eichStart();
+$('nochmal').onclick = $('eichen').onclick = aufStart;
+
+function eichStart(text) {
+  auf = null; $('helfer').hidden = true; $('unten').hidden = false; $('nochmal').hidden = false;
+  eichen = true; zustand = 'einrichten';
+  $('hinweis').textContent = typeof text === 'string' ? text : 'Zieh die 4 Punkte auf die Außenkante vom Doppelring, genau auf den Draht zwischen den zwei Zahlen. Das Gitter muss auf den Drähten liegen.';
+  $('fertig').hidden = false; $('eichen').hidden = $('leer').hidden = true; $('treffer').textContent = '';
+  melden(); zeichnen();
+}
+$('leer').onclick = () => { erkenner.zuruecksetzen(); treffer = []; $('treffer').textContent = ''; zustand = 'warten'; melden(); zeichnen(); };
+$('fertig').onclick = () => {
+  try { erkenner.einrichten(punkte, B, H); } catch (e) { $('hinweis').textContent = e.message; return; }
+  const w = erkenner.lage.winkel;
+  if (w < 15) { $('hinweis').textContent = 'Das Handy steht zu gerade vor der Scheibe, die Spitzen sind so verdeckt. Bitte weiter zur Seite stellen und die Punkte neu setzen.'; return; }
+  if (w > 65) { $('hinweis').textContent = 'Das Handy steht zu flach an der Wand. Bitte weiter nach vorne stellen und die Punkte neu setzen.'; return; }
+  localStorage.setItem('eichung' + (demo ? 'demo' : '') + B + 'x' + H, JSON.stringify(punkte));
+  eichen = false; treffer = []; zustand = 'warten';
+  $('hinweis').textContent = ''; $('fertig').hidden = $('nochmal').hidden = true; $('eichen').hidden = $('leer').hidden = false;
+  netz.senden({ art: 'eichung', b: B, h: H, punkte: punkte.map(p => [Math.round(p.x), Math.round(p.y)]), winkel: Math.round(w) });
+  mitteSenden();
+  melden(); zeichnen();
+};
+
+function schritt() {
+  if (!groesseGleich()) { groesse(); return; }
+  if (demo) { szene.zeichnen(); quelle.getContext('2d').drawImage(szene.canvas, 0, 0); }
+  if (auf) return aufSchritt();
+  if (eichen) return;
+  gk.drawImage(quelle, 0, 0, klein.width, klein.height);
+  erkenner.bild(performance.now(), gk.getImageData(0, 0, klein.width, klein.height), () => { gg.drawImage(quelle, 0, 0, B, H); return gg.getImageData(0, 0, B, H); });
+}
+function groesseGleich() { return demo || (quelle.videoWidth === B && quelle.videoHeight === H); }
+
+function zeichnen() {
+  if (!B || !punkte) return;
+  if (auf) {
+    const m = linien.width / mess.width;
+    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, linien.width, linien.height); g.setTransform(m, 0, 0, m, 0, 0);
+    if (!auf.fund) return;
+    g.strokeStyle = auf.gut ? '#4fe08f' : '#ffd23f'; g.lineWidth = 5;
+    for (const r of [R.d2, R.t2]) {
+      g.beginPath();
+      for (let a = 0; a <= 360; a += 4) { const p = abbilden(auf.fund.h, ...aufScheibe(r, a)); a ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
+      g.stroke();
+    }
+    return;
+  }
+  const k = linien.width / B;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, linien.width, linien.height); g.setTransform(k, 0, 0, k, 0, 0);
+  const h = homographie(EICHPUNKTE, punkte);
+  if (!h) return;
+  const px = 1 / passt.s, kreis = r => {
+    g.beginPath();
+    for (let a = 0; a <= 360; a += 4) { const p = abbilden(h, r * Math.sin(a * Math.PI / 180), r * Math.cos(a * Math.PI / 180)); a ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y); }
+    g.stroke();
+  };
+  g.lineWidth = 1.5 * px; g.strokeStyle = eichen ? 'rgba(80,230,255,.95)' : 'rgba(80,230,255,.3)';
+  (eichen ? [R.halb, R.t1, R.t2, R.d1, R.d2] : [R.d2]).forEach(kreis);
+  if (eichen) {
+    for (let a = 9; a < 360; a += 18) {
+      const w = a * Math.PI / 180, u = abbilden(h, R.halb * Math.sin(w), -R.halb * Math.cos(w)), v = abbilden(h, R.d2 * Math.sin(w), -R.d2 * Math.cos(w));
+      g.beginPath(); g.moveTo(u.x, u.y); g.lineTo(v.x, v.y); g.stroke();
+    }
+    g.font = `700 ${15 * px}px system-ui`; g.textAlign = 'center';
+    punkte.forEach((p, i) => {
+      g.lineWidth = 3 * px; g.strokeStyle = '#ffd23f'; g.beginPath(); g.arc(p.x, p.y, 14 * px, 0, 7); g.stroke();
+      g.lineWidth = 4 * px; g.strokeStyle = '#1d1d1d'; g.strokeText(EICHPUNKTE[i].name, p.x, p.y - 22 * px); g.fillStyle = '#ffd23f'; g.fillText(EICHPUNKTE[i].name, p.x, p.y - 22 * px);
+    });
+  } else for (const t of treffer) {
+    g.lineWidth = 3 * px; g.strokeStyle = '#ffd23f'; g.beginPath(); g.arc(t.bild.x, t.bild.y, 9 * px, 0, 7); g.stroke();
+  }
+}
+// Punkte ziehen: relativ zum Finger, damit er den Punkt nicht verdeckt. Die Lupe zeigt die Stelle groß.
+let griff = null;
+$('buehne').onpointerdown = e => {
+  if (!eichen) return;
+  const x = (e.clientX - passt.x) / passt.s, y = (e.clientY - passt.y) / passt.s;
+  zieht = punkte.reduce((b, p, i) => Math.hypot(p.x - x, p.y - y) < Math.hypot(punkte[b].x - x, punkte[b].y - y) ? i : b, 0);
+  griff = { x: punkte[zieht].x - x * .5, y: punkte[zieht].y - y * .5 };
+  if (Math.hypot(punkte[zieht].x - x, punkte[zieht].y - y) * passt.s > 90) griff = { x: x * .5, y: y * .5 };
+  $('buehne').setPointerCapture(e.pointerId); $('buehne').onpointermove(e);
+};
+$('buehne').onpointermove = e => {
+  if (!eichen || zieht < 0) return;
+  const x = (e.clientX - passt.x) / passt.s, y = (e.clientY - passt.y) / passt.s;
+  punkte[zieht] = { x: Math.min(B, Math.max(0, griff.x + x * .5)), y: Math.min(H, Math.max(0, griff.y + y * .5)) };
+  zeichnen();
+  const l = $('lupe'), c = l.getContext('2d'), p = punkte[zieht], w = 90 * B / 1920;
+  l.style.display = 'block'; l.style.left = e.clientX > innerWidth / 2 ? '20px' : 'auto'; l.style.right = e.clientX > innerWidth / 2 ? 'auto' : '20px';
+  c.fillStyle = '#000'; c.fillRect(0, 0, 150, 150); c.drawImage(quelle, p.x - w / 2, p.y - w / 2, w, w, 0, 0, 150, 150);
+  c.strokeStyle = '#ffd23f'; c.beginPath(); c.moveTo(75, 45); c.lineTo(75, 105); c.moveTo(45, 75); c.lineTo(105, 75); c.stroke();
+};
+$('buehne').onpointerup = $('buehne').onpointercancel = () => { zieht = -1; $('lupe').style.display = 'none'; };
+</script></body></html>
