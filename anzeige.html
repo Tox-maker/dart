@@ -54,7 +54,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 .karte button{height:64px;padding:4px 26px 0;border-radius:7px;background:var(--sand)}.karte button.haupt{background:var(--orange)}.reihe{display:flex;gap:12px;flex-wrap:wrap}
 #qr svg{display:block;width:min(270px,40vh);height:min(270px,40vh)}#codetext{font-size:52px;letter-spacing:.08em}
 #korrektur .karte{background:var(--dunkel);color:#fff;justify-items:center;padding:16px 22px;gap:12px}#gross svg{width:min(68vh,86vw);height:min(68vh,86vw);display:block}
-#clipfilm{max-width:100%;max-height:56vh;background:#000}
+#clipfilm{max-width:100%;max-height:50vh;background:#000}#clipliste{flex-wrap:nowrap}#clipliste button{flex:1;min-width:0;height:auto;padding:12px 14px 8px;text-align:left;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#clipliste small{display:block;font-size:20px;opacity:.7;margin-top:4px}#clipliste button[aria-pressed=true]{background:var(--rot);color:#fff}
 #hilfe{position:fixed;z-index:4;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:28px;padding:20px;background:var(--orange);color:var(--tinte);font-size:min(9vh,64px)}#hilfe span:first-child{font:800 80px/1 system-ui}#hilfe span:first-child:empty{display:none}
 @keyframes rein{from{transform:scale(2.6);opacity:0}}.neu{animation:rein .28s ease-out;transform-box:fill-box;transform-origin:center}@media(prefers-reduced-motion:reduce){.neu{animation:none}}
 </style></head><body>
@@ -78,9 +78,9 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander, mit Ton.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button></div></div></div>
 <div class="decke" id="korrektur" hidden><div class="karte"><span id="kfrage" style="font-size:36px"></span><div id="gross"></div><button data-zu style="color:var(--tinte)">Abbrechen</button></div></div>
 <div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
-<div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
+<div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2812"></script><script src="clip.js"></script>
+<script src="schrift.js"></script><script src="erkennung.js"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2812"></script><script src="clip.js?v=2812"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -109,7 +109,7 @@ function kameraZeigen() {
   $('hilfe').hidden = !frisch || !hilfe || !$('verbinden').hidden;
   if (hilfe) { $('hilfe').children[0].textContent = hilfe.pfeil; $('hilfe').children[1].textContent = hilfe.text; }
   $('istleer').hidden = !frisch || kameraText !== 'ziehen';
-  $('clip').disabled = !clip.bereit;
+  $('clip').disabled = !clip.bereit && !clip.fertige.length;
 }
 alle('.kam').forEach(b => b.onclick = () => { $('verbinden').hidden = false; kameraZeigen(); });
 $('verbinden').querySelector('[data-zu]').addEventListener('click', kameraZeigen);
@@ -132,9 +132,18 @@ $('mich').onclick = async () => {
 };
 let fertigerClip = null;
 $('clip').onclick = async () => {
-  const k = await clip.holen(); if (!k) return;
-  fertigerClip = k; URL.revokeObjectURL($('clipfilm').src); $('clipfilm').src = URL.createObjectURL(k.datei);
-  $('cliptitel').textContent = 'Die letzten ' + Math.round(k.dauer) + ' Sekunden'; $('cliptext').textContent = 'Tipp auf „In Galerie sichern“ und dann auf „Video sichern“.'; $('clipfenster').hidden = false;
+  const knopf = $('clip').lastElementChild; knopf.textContent = 'Moment ...';
+  const liste = await clip.holen(); knopf.textContent = 'Clip sichern';
+  const zeige = k => {
+    fertigerClip = k; URL.revokeObjectURL($('clipfilm').src); $('clipfilm').src = URL.createObjectURL(k.datei);
+    [...$('clipliste').children].forEach((b, i) => b.setAttribute('aria-pressed', liste[i] === k));
+    $('cliptext').textContent = 'Tipp auf „In Galerie sichern“ und dann auf „Video sichern“. Clips, die du nicht sicherst, verschwinden von selbst.';
+  };
+  $('clipliste').replaceChildren(...liste.map(k => { const b = mach('button', '', k.titel.name); b.append(mach('small', '', k.titel.darts)); b.onclick = () => zeige(k); return b; }));
+  const da = liste.length > 0; $('clipfilm').hidden = !da; $('teilen').hidden = !da;
+  $('cliptitel').textContent = da ? 'Letzte Spielzüge' : 'Noch kein Clip';
+  if (da) zeige(liste[0]); else $('cliptext').textContent = 'Sobald jemand seine 3 Darts geworfen hat, liegt der Clip hier.';
+  $('clipfenster').hidden = false;
 };
 $('teilen').onclick = async () => {
   const f = fertigerClip.datei;
@@ -156,7 +165,7 @@ function kopf(n, unter, hinter) { const b = mach('button', 'kopfbild'), i = mach
 function menue() { seite('menue'); const l = lesen('spiel2', null); $('fortsetzen').disabled = !l; $('fortsetzen').style.opacity = l ? 1 : .5; $('fortsetzen').lastChild.textContent = l ? titel(l) + ', ' + l.namen.join(' gegen ') : 'Noch kein Spiel'; }
 const titel = s => s.modus === 'uhr' ? 'Rund um die Uhr' : s.modus === 'cricket' ? 'Cricket' : '' + s.modus;
 alle('[data-art]').forEach(b => b.onclick = () => { art = b.dataset.art; wahl(); });
-$('zumenue').onclick = menue; $('ende').onclick = () => { spiel = null; menue(); };
+$('zumenue').onclick = menue; $('ende').onclick = () => { clip.zug(null); spiel = null; menue(); };
 function wahl() {
   seite('wahl'); merken('dart2', opt);
   const x = art === '501'; $('wahl').style.background = x ? '' : art === 'uhr' ? '#c98514' : 'var(--dunkel)';
@@ -177,7 +186,7 @@ function wahl() {
   $('los').disabled = !opt.dabei.length;
 }
 function umschalten(n) { opt.dabei = opt.dabei.includes(n) ? opt.dabei.filter(x => x !== n) : opt.dabei.length < 6 ? [...opt.dabei, n] : opt.dabei; wahl(); }
-$('los').onclick = () => { oeffnen({ modus: art === '501' ? opt.x01 : art, doppel: opt.doppel, legs: opt.legs[art], saetze: opt.saetze[art], namen: [...opt.dabei], ereignisse: [] }); sagen('Game on'); };
+$('los').onclick = () => { oeffnen({ modus: art === '501' ? opt.x01 : art, doppel: opt.doppel, legs: opt.legs[art], saetze: opt.saetze[art], id: Date.now(), namen: [...opt.dabei], ereignisse: [] }); sagen('Game on'); };
 $('fortsetzen').onclick = () => oeffnen(lesen('spiel2', null));
 function oeffnen(s) {
   spiel = s; auswahl = -1; seite('spiel'); wachHalten(); $('titel').textContent = titel(s);
@@ -211,7 +220,7 @@ function dart(f, mehr = {}) {
 const gewinn = s => s.zug.spielsieg ? 'gewinnt das Spiel' : s.zug.satzsieg && s.satzZiel > 1 ? 'gewinnt den Satz' : 'gewinnt das Leg';
 function weiter(vonHand) {
   if (berechnen(spiel).zug.spielsieg) { // Spiel ist vorbei: erst auf Knopfdruck gibt es eine Revanche
-    if (vonHand) { oeffnen({ ...spiel, namen: [...spiel.namen.slice(1), spiel.namen[0]], ereignisse: [] }); sagen('Game on'); }
+    if (vonHand) { oeffnen({ ...spiel, id: Date.now(), namen: [...spiel.namen.slice(1), spiel.namen[0]], ereignisse: [] }); sagen('Game on'); }
     return;
   }
   spiel.ereignisse.push({ art: 'weiter' }); auswahl = -1; $('korrektur').hidden = true;
@@ -310,6 +319,8 @@ function zeigen() {
     const tr = mach('tr', s.spieler.every(x => x.marken[zahl] === 3) ? 'zu' : ''); tr.append(mach('td', 'z', zahl === 25 ? 'Bull' : zahl));
     s.spieler.forEach(x => { const td = mach('td'); td.append(kreuz(x.marken[zahl] || 0)); tr.append(td); }); return tr;
   }));
+  clip.zug({ id: (spiel.id || 0) + '-' + spiel.ereignisse.filter(e => e.art === 'weiter').length, darts: z.darts.length, fertig: z.fertig, neu: neuNr >= 0,
+    titel: { name: sp.name, darts: z.darts.map(d => dartName(d.feld)).join(' ') + (s.uhr ? '' : z.bust ? ' Bust' : ' = ' + z.summe) } });
   scheibe.zeige(s.uhr && !z.fertig ? RUNDE_ZIELE[sp.rest] : 0);
   punkteZeigen(scheibe.marken, z.darts); punkteZeigen(gross.marken, z.darts); neuNr = -1;
   $('weiter').replaceChildren(...z.spielsieg ? ['Nochmal', mach('small', '', 'Neues Spiel')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);

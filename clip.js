@@ -1,9 +1,10 @@
-// Nimmt auf dem iPad laufend auf (Scheibe vom Handy, auf Wunsch dazu die iPad-Kamera) und gibt die letzten 30 bis 60 Sekunden heraus.
+// Nimmt auf dem iPad auf (Scheibe vom Handy, auf Wunsch dazu die iPad-Kamera) und schneidet daraus einen Clip pro Spielzug. Die letzten 3 bleiben im Speicher.
 'use strict';
+const VOR = 5, NACH = 2.5; // Sekunden vor dem ersten und nach dem letzten Dart
 class Clip {
   constructor(flaeche, text) {
     this.c = flaeche; this.c.width = 1280; this.c.height = 720; this.g = flaeche.getContext('2d'); this.text = text;
-    this.scheibe = this.film(); this.ich = this.film(); this.ichStrom = null; this.mitte = null; this.rec = []; this.typ = '';
+    this.scheibe = this.film(); this.ich = this.film(); this.ichStrom = null; this.mitte = null; this.rec = []; this.laufend = null; this.fertige = []; this.typ = '';
     if (window.MediaRecorder) this.typ = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
     let n = 0; const bild = () => { if (n++ % 2 === 0 || this.langsam) this.malen(); requestAnimationFrame(bild); }; bild();
     setInterval(() => this.wechseln(), 1000);
@@ -47,25 +48,48 @@ class Clip {
     if (this.ichStrom) this.ichStrom.getAudioTracks().forEach(t => s.addTrack(t));
     const r = new MediaRecorder(s, { mimeType: this.typ, videoBitsPerSecond: 7e6 }), teile = [];
     r.ondataavailable = e => { if (e.data.size) teile.push(e.data); };
-    const o = { r, teile, seit: performance.now() }; r.start(1000); return o;
+    const o = { r, teile, bild: s.getVideoTracks(), seit: performance.now() }; r.start(1000); return o;
   }
   alter(o) { return (performance.now() - o.seit) / 1000; }
-  // Zwei Aufnahmen laufen versetzt. Die ältere endet erst, wenn die jüngere 30 Sekunden hat.
+  // Vorlauf: Zwei kurze Aufnahmen laufen versetzt, damit beim ersten Dart immer schon VOR bis 2 x VOR Sekunden im Kasten sind.
   wechseln() {
-    if (!this.bereit) { if (this.rec.length) this.verwerfen(); return; }
+    if (!this.bereit) { this.rec.splice(0).forEach(o => this.ende(o)); return; }
+    if (this.laufend && !this.laufend.uhr) return; // während der Aufnahme reicht eine
     try {
       this.rec = this.rec.filter(o => o.r.state === 'recording');
       if (!this.rec.length) this.rec.push(this.neu());
-      else if (this.rec.length === 1 && this.alter(this.rec[0]) >= 30) this.rec.push(this.neu());
-      else if (this.rec.length === 2 && this.alter(this.rec[1]) >= 30) { this.ende(this.rec.shift()); this.rec.push(this.neu()); }
+      else if (this.rec.length === 1 && this.alter(this.rec[0]) >= VOR) this.rec.push(this.neu());
+      else if (this.rec.length === 2 && this.alter(this.rec[1]) >= VOR) { this.ende(this.rec.shift()); this.rec.push(this.neu()); }
     } catch (e) { console.error(e); this.typ = ''; }
   }
-  ende(o) { return new Promise(f => { o.r.onstop = () => f(o.teile); try { o.r.stop(); } catch (e) { f(o.teile); } }); }
-  verwerfen() { this.rec.splice(0).forEach(o => this.ende(o)); }
+  // Stand vom Spielzug: { id, titel, darts: Anzahl, fertig, neu: gerade kam ein Dart dazu }. null: Spiel verlassen.
+  zug(z) {
+    const l = this.laufend;
+    if (l && (!z || l.id !== z.id)) this.abschliessen();
+    else if (l && !z.darts) { this.laufend = null; clearTimeout(l.uhr); this.ende(l); }
+    if (!z) return;
+    const da = this.fertige.find(c => c.id === z.id); if (da) da.titel = z.titel;
+    if (!this.laufend && !da && z.neu && this.rec.length) {
+      this.laufend = this.rec.shift(); this.laufend.id = z.id; this.rec.splice(0).forEach(o => this.ende(o));
+    }
+    if (!this.laufend) return;
+    this.laufend.titel = z.titel;
+    if (z.fertig && !this.laufend.uhr) this.laufend.uhr = setTimeout(() => this.abschliessen(), NACH * 1000);
+    if (!z.fertig) { clearTimeout(this.laufend.uhr); this.laufend.uhr = 0; }
+  }
+  // Spielzug ist vorbei: Clip ablegen, nur die letzten 3 bleiben
+  abschliessen() {
+    const o = this.laufend; if (!o) return; this.laufend = null; clearTimeout(o.uhr);
+    const typ = this.typ.split(';')[0], c = { id: o.id, titel: o.titel, dauer: this.alter(o), datei: null };
+    c.bereit = this.ende(o).then(teile => { c.datei = new File([new Blob(teile, { type: typ })], 'Dart ' + new Date().toLocaleString('de-DE').replace(/[.:,]+/g, '-') + (typ === 'video/mp4' ? '.mp4' : '.webm'), { type: typ }); });
+    this.fertige.unshift(c); this.fertige.length = Math.min(3, this.fertige.length);
+    this.wechseln();
+  }
+  ende(o) { return new Promise(f => { const weg = () => { o.bild.forEach(t => t.stop()); f(o.teile); }; o.r.onstop = weg; try { o.r.stop(); } catch (e) { weg(); } }); }
+  verwerfen() { if (this.laufend) { clearTimeout(this.laufend.uhr); this.ende(this.laufend); this.laufend = null; } this.rec.splice(0).forEach(o => this.ende(o)); }
+  // Die letzten 3 Spielzüge, neuester zuerst. Ist einer gerade zu Ende, kurz auf den Nachlauf warten.
   async holen() {
-    const o = this.rec.shift();
-    if (!o) return null;
-    const dauer = this.alter(o), teile = await this.ende(o), typ = this.typ.split(';')[0];
-    return { dauer, datei: new File([new Blob(teile, { type: typ })], 'Dart ' + new Date().toLocaleString('de-DE').replace(/[.:,]+/g, '-') + (typ === 'video/mp4' ? '.mp4' : '.webm'), { type: typ }) };
+    while (this.laufend && this.laufend.uhr) await new Promise(f => setTimeout(f, 100));
+    const l = [...this.fertige]; await Promise.all(l.map(c => c.bereit)); return l.filter(c => c.datei.size);
   }
 }
