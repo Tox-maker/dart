@@ -7,10 +7,11 @@ const CRICKET = [20, 19, 18, 17, 16, 15, 25];
 function berechnen(spiel) {
   const uhr = spiel.modus === 'uhr', cricket = spiel.modus === 'cricket', startwert = uhr || cricket ? 0 : spiel.modus;
   const spieler = spiel.namen.map(name => ({ name, rest: startwert, legs: 0, punkte: 0, darts: 0, beste: 0, hoch: [0, 0, 0], finish: 0, treffer: 0, marken: {}, quote: uhr ? RUNDE_ZIELE.map(() => ({ wurf: 0, treffer: 0 })) : [], saetze: 0, letzte: [], vor: { punkte: 0, darts: 0, treffer: 0 } }));
-  // Von 3 Legs braucht man zu zweit 2 zum Sieg, allein spielt man alle 3.
-  const noetig = n => !n ? Infinity : spieler.length > 1 ? Math.ceil(n / 2) : n, legZiel = noetig(spiel.legs), satzZiel = noetig(spiel.saetze), verlauf = [];
+  // spiel.bis: legs und saetze sind die Zahl, die man gewinnen muss. Ältere Spiele ohne bis: von 3 Legs braucht man zu zweit 2.
+  const noetig = n => !n ? Infinity : spieler.length > 1 && !spiel.bis ? Math.ceil(n / 2) : n, legZiel = noetig(spiel.legs), satzZiel = noetig(spiel.saetze), verlauf = [];
   let runde = 1, leg = 1, satz = 1, satzAnfang = 0;
   let dran = 0, anfang = 0;
+  const folge = []; // wer nach jedem Weiter dran war
   const neu = () => ({ start: spieler[dran].rest, darts: [], fertig: false, bust: false, sieg: false, summe: 0 });
   let zug = neu();
   spiel.ereignisse.forEach((e, nr) => {
@@ -49,13 +50,28 @@ function berechnen(spiel) {
         if (s.legs >= legZiel) { s.saetze++; spieler.forEach(x => x.legs = 0); satz++; leg = 1; anfang = satzAnfang = (satzAnfang + 1) % spieler.length; }
         else anfang = (anfang + 1) % spieler.length;
         dran = anfang;
-      } else { dran = (dran + 1) % spieler.length; if (dran === anfang) runde++; }
+        if (e.dran !== undefined) { dran = anfang = e.dran; if (leg === 1) satzAnfang = dran; }
+      } else { dran = e.dran !== undefined ? e.dran : (dran + 1) % spieler.length; if (dran === anfang) runde++; }
+      folge.push(dran);
       zug = neu();
     }
   });
   // Laufende Aufnahme für die Anzeige schon mitzählen
   if (zug.darts.length) { const s = spieler[dran]; s.punkte += zug.summe; s.darts += zug.bust ? 3 : zug.darts.length; if (zug.sieg) s.legs++; if (zug.satzsieg) s.saetze++; }
-  return { spieler, dran, zug, uhr, cricket, runde, leg, satz, legZiel, satzZiel, verlauf };
+  return { spieler, dran, zug, uhr, cricket, runde, leg, satz, legZiel, satzZiel, verlauf, folge };
+}
+// Legs und Sätze mitten im Spiel ändern. Wer welche Aufnahme geworfen hat, wird festgeschrieben, sonst würden sich Würfe vertauschen.
+// Hat das neue Leg noch keiner begonnen, fängt an, wer nach der neuen Einteilung dran ist. null = das Spiel wäre damit längst vorbei.
+function umstellen(spiel, legs, saetze) {
+  const s = berechnen(spiel), l = spiel.ereignisse, letztes = l.length - 1; let k = 0;
+  const legVorbei = letztes >= 0 && s.verlauf.length > berechnen({ ...spiel, ereignisse: l.slice(0, -1) }).verlauf.length;
+  const neu = { ...spiel, legs, saetze, bis: true, ereignisse: l.map((e, i) => {
+    if (e.art !== 'weiter') return e;
+    const { dran, ...rest } = e, d = s.folge[k++];
+    return i === letztes && legVorbei ? rest : { ...rest, dran: d };
+  }) };
+  const n = berechnen(neu), hoch = Math.max(...n.spieler.map(x => x.saetze));
+  return hoch > n.satzZiel || (hoch === n.satzZiel && !n.zug.spielsieg) ? null : neu;
 }
 const imLeg = x => ({ punkte: x.punkte - x.vor.punkte, darts: x.darts - x.vor.darts, treffer: x.treffer - x.vor.treffer });
 

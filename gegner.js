@@ -51,8 +51,8 @@ const amZug = s => !spiel.online || s.spieler[s.dran].name === spiel.online.ich;
 const seiteVon = () => spiel.online ? spiel.online.host ? 'h' : 'g' : undefined;
 const andererName = () => spiel.namen.find(n => n !== spiel.online.ich);
 function schicken() {
-  const { modus, doppel, legs, saetze, id, namen, ereignisse, v } = spiel;
-  gegner.senden({ art: 'spiel', du: andererName(), s: { modus, doppel, legs, saetze, id, namen, v, ereignisse: ereignisse.map(e => e.art === 'dart' ? { art: 'dart', x: e.feld.x ?? null, y: e.feld.y ?? null, von: e.von, unsicher: !!e.unsicher } : { art: 'weiter', von: e.von }) } });
+  const { modus, doppel, legs, saetze, bis, id, namen, ereignisse, v } = spiel;
+  gegner.senden({ art: 'spiel', du: andererName(), s: { modus, doppel, legs, saetze, bis: !!bis, id, namen, v, ereignisse: ereignisse.map(e => e.art === 'dart' ? { art: 'dart', x: e.feld.x ?? null, y: e.feld.y ?? null, von: e.von, unsicher: !!e.unsicher } : { art: 'weiter', von: e.von }) } });
 }
 function geaendert() { if (!spiel || !spiel.online) return; spiel.v = (spiel.v || 0) + 1; merken('spiel2', spiel); schicken(); }
 // Was vom anderen Gerät kommt, wird geprüft und neu aufgebaut
@@ -61,7 +61,7 @@ function pruefen(s) {
   if (!s || ![301, 501, 701, 'cricket'].includes(s.modus) || !zahl(s.legs, 1, 7) || !zahl(s.saetze, 1, 7) || !zahl(s.id, 1, 1e15) || !zahl(s.v, 1, 1e9)) return null;
   if (!Array.isArray(s.namen) || s.namen.length !== 2 || s.namen[0] === s.namen[1] || !s.namen.every(n => typeof n === 'string' && n && n.length <= 16)) return null;
   if (!Array.isArray(s.ereignisse) || s.ereignisse.length > 6000 || !s.ereignisse.every(e => e && (e.art === 'weiter' || (e.art === 'dart' && (e.x === null || (ort(e.x) && ort(e.y))))))) return null;
-  return { modus: s.modus, doppel: !!s.doppel, legs: s.legs, saetze: s.saetze, id: s.id, v: s.v, namen: [...s.namen], ereignisse: s.ereignisse.map(e => {
+  return { modus: s.modus, doppel: !!s.doppel, legs: s.legs, saetze: s.saetze, bis: !!s.bis, id: s.id, v: s.v, namen: [...s.namen], ereignisse: s.ereignisse.map(e => {
     const von = e.von === 'h' ? 'h' : 'g'; return e.art === 'weiter' ? { art: 'weiter', von } : { art: 'dart', feld: e.x === null ? feld(0, -200) : { ...feld(e.x, e.y), x: e.x, y: e.y }, von, unsicher: !!e.unsicher };
   }) };
 }
@@ -70,7 +70,7 @@ function hostStart(m) {
   if (!einladung) return;
   const e = einladung; let er = String(m.name || '').trim().slice(0, 12) || 'Gast'; if (er === e.name) er += ' 2';
   einladung = null; $('online').hidden = true;
-  oeffnen({ modus: e.modus, doppel: e.doppel, legs: e.legs, saetze: e.saetze, id: Date.now(), v: 1, namen: [e.name, er], ereignisse: [], online: { raum: gegner.code, host: true, profil: e.name, ich: e.name } });
+  oeffnen({ modus: e.modus, doppel: e.doppel, legs: e.legs, saetze: e.saetze, bis: true, id: Date.now(), v: 1, namen: [e.name, er], ereignisse: [], online: { raum: gegner.code, host: true, profil: e.name, ich: e.name } });
   schicken(); sagen('Game on');
 }
 function vomGegner(m) {
@@ -143,7 +143,7 @@ function onlineZeigen() {
   $('onlineich').replaceChildren(...opt.spieler.filter(n => !/^Spieler \d$/.test(n)).slice(0, 6).map(n => w(n, $('onlinename').value.trim() === n, () => { $('onlinename').value = n; })));
   $('onlineart').replaceChildren(...[301, 501, 701].map(z => w(z, onlineArt === z, () => onlineArt = z)), w('Cricket', onlineArt === 'cricket', () => onlineArt = 'cricket'), ...onlineArt === 'cricket' ? [] : [w('Doppel aus', opt.doppel, () => opt.doppel = !opt.doppel)]);
   const a = onlineArt === 'cricket' ? 'cricket' : '501';
-  $('onlinelaenge').replaceChildren(mach('span', '', 'Sätze'), ...[1, 3, 5].map(k => w(k, opt.saetze[a] === k, () => opt.saetze[a] = k)), mach('span', 'weit', 'Legs'), ...[1, 3, 5].map(k => w(k, opt.legs[a] === k, () => opt.legs[a] = k)));
+  $('onlinelaenge').replaceChildren(mach('span', '', 'Legs für einen Satz'), ...ZAHLEN.map(k => w(k, opt.legs[a] === k, () => opt.legs[a] = k)), mach('i'), mach('span', '', 'Sätze zum Sieg'), ...ZAHLEN.map(k => w(k, opt.saetze[a] === k, () => opt.saetze[a] = k)));
   $('onlinewahl').hidden = wartet; $('onlinewarten').hidden = !wartet; $('onlineteilen').hidden = !einladung;
   if (einladung) { $('onlineraum').textContent = 'Code ' + gegner.code; onlineText('Schick deinem Mitspieler den Link. Sobald er da ist, geht es los. Lass diese Seite so lange offen.'); }
   else if (beitritt) { $('onlineraum').textContent = 'Verbinde ...'; onlineText(gegner.zu >= 2 ? 'Eure beiden Netze lassen sich nicht direkt verbinden. Geht am besten beide ins WLAN statt über einen Handy-Hotspot. Ich versuche es weiter.' : 'Der andere muss die Dart-Seite offen haben. Ich versuche es immer wieder.'); }
