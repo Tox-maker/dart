@@ -27,7 +27,7 @@ button.rot{background:#eda526;color:#2b2b2b}#code{font:400 34px/1 Bebas,"DIN Con
 <div id="start"><h1>Handy als Kamera</h1>
 <p>Stell das Stativ schräg vor die Scheibe, Handy quer, Hauptkamera zur Scheibe. Zieh vorher alle Darts raus.</p>
 <p>Danach sage ich dir an, wohin du es schieben sollst. Mach dafür den Ton an.</p><label>Code vom iPad <input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="rot" id="los">Kamera starten</button><p id="fehler" role="alert"></p></div>
-<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="verbindung.js"></script><script src="aufstellen.js"></script><script src="szene.js"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="verbindung.js?v=2818"></script><script src="aufstellen.js"></script><script src="szene.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), demo = new URLSearchParams(location.search).has('demo');
@@ -40,6 +40,7 @@ const netz = new Netz('handy', m => {
   if (m.art === 'neu' && !eichen && !auf) { erkenner.neueRunde(); treffer = []; zustand = erkenner.ziehen ? 'ziehen' : 'warten'; melden(); $('treffer').textContent = ''; zeichnen(); }
   if (m.art === 'leer' && !eichen && !auf) $('leer').click();
   if (m.art === 'hallo') { melden(); gitterSenden(); }
+  if (m.art === 'bild' && quelle) { if (kameraTot()) kameraNeu(); else netz.zeigen(); } // iPad bekommt kein Bild mehr
   // Ausrichten vom iPad aus, damit niemand das Handy anfassen muss
   if (m.art === 'ausrichten' && quelle && B) {
     if (m.was === 'start' && !auf) aufStart();
@@ -66,7 +67,7 @@ function mitteSenden() {
 }
 const TEXT = { aufstellen: 'Aufstellen', einrichten: 'Einrichten', warten: 'Prüft Scheibe', bereit: 'Bereit', dart: 'Bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
 function anzeigen() { $('status').textContent = online ? TEXT[zustand] : 'Suche das iPad'; }
-function melden() { netz.senden({ art: 'kamera', zustand, info: erkenner.info, hilfe: auf && auf.jetzt ? { text: auf.jetzt.text, pfeil: auf.jetzt.pfeil } : null }); anzeigen(); }
+function melden() { netz.senden({ art: 'kamera', zustand, info: kameraNeustarts ? { ...erkenner.info, kamneu: kameraNeustarts } : erkenner.info, hilfe: auf && auf.jetzt ? { text: auf.jetzt.text, pfeil: auf.jetzt.pfeil } : null }); anzeigen(); }
 setInterval(() => { if (quelle) melden(); }, 5000);
 // Dunkler Bildschirm nach 20 Sekunden: Ein heißes Handy wird langsam. Antippen zeigt das Bild wieder.
 let hellSeit = Date.now();
@@ -90,6 +91,27 @@ function sagen(t) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(t); u.lang = 'de-DE'; speechSynthesis.speak(u);
 }
+const holeKamera = () => navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
+// Bleibt die Kamera stehen (Anruf, Hitze, iOS), startet sie von selbst neu, ohne dass jemand das Handy anfasst.
+let puls = null, kameraLaeuftAn = false, kameraNeustarts = 0, kameraWann = 0;
+const kameraTot = () => { const t = netz.strom && netz.strom.getVideoTracks()[0]; return !t || t.readyState !== 'live' || t.muted || (puls && puls.still > 3); };
+async function kameraNeu() {
+  if (kameraLaeuftAn || document.hidden || Date.now() - kameraWann < 5000) return;
+  kameraLaeuftAn = true; kameraWann = Date.now();
+  try {
+    if (demo) netz.tausch(quelle.captureStream(15));
+    else { netz.strom.getTracks().forEach(t => t.stop()); const s = await holeKamera(); quelle.srcObject = s; await quelle.play(); puls.neu(); netz.tausch(s); }
+    kameraNeustarts++;
+  } catch (e) { console.warn(e); }
+  kameraLaeuftAn = false; melden();
+}
+setInterval(() => {
+  if (!quelle || !$('start').hidden || document.hidden) return;
+  if (puls && puls.still > 1.5 && quelle.paused) quelle.play().catch(() => {});
+  if (kameraTot()) kameraNeu();
+  const scharf = !!(auf || eichen); if (scharf !== netz.scharf) netz.guete(scharf);
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && puls) puls.neu(); });
 $('los').onclick = async () => {
   const c = reinCode($('code').value);
   if (c.length !== 8) { $('fehler').textContent = 'Bitte den Code vom iPad eingeben, er hat 8 Zeichen.'; return; }
@@ -102,9 +124,8 @@ $('los').onclick = async () => {
       quelle = document.createElement('canvas'); quelle.width = 1920; quelle.height = 1080; quelle.id = 'demo'; $('video').replaceWith(quelle); netz.bild(quelle.captureStream(15));
     } else {
       if (!navigator.mediaDevices) throw new Error('Die Seite muss mit https:// geöffnet sein.');
-      const strom = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
-      quelle = $('video'); quelle.srcObject = strom; await quelle.play(); netz.bild(strom);
-      strom.getVideoTracks()[0].onended = () => { $('start').hidden = false; $('fehler').textContent = 'Die Kamera wurde beendet. Bitte neu starten.'; };
+      const strom = await holeKamera();
+      quelle = $('video'); quelle.srcObject = strom; await quelle.play(); netz.bild(strom); puls = new Puls(quelle);
     }
     $('start').hidden = true; wachHalten(); groesse();
     if (!window.lauf) window.lauf = setInterval(schritt, 120);

@@ -8,7 +8,7 @@ function neuerCode() {
 class Netz {
   // ich: 'ipad' wartet unter dem Code, 'handy' ruft dort an
   constructor(ich, empfangen, status) {
-    Object.assign(this, { ich, empfangen, status, code: '', peer: null, conn: null, strom: null, ruf: null, offen: false, warte: [], gehoert: 0, beiBild: null, versuch: 0 });
+    Object.assign(this, { ich, empfangen, status, code: '', peer: null, conn: null, strom: null, ruf: null, offen: false, warte: [], gehoert: 0, beiBild: null, versuch: 0, scharf: false });
     setInterval(() => this.takt(), 2000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) this.takt(); });
   }
@@ -62,20 +62,41 @@ class Netz {
     if (this.ruf) this.ruf.close();
     const r = this.ruf = this.peer.call(VORSILBE + this.code, this.strom);
     const pc = r && r.peerConnection;
-    if (!pc) return;
-    pc.addEventListener('connectionstatechange', () => {
-      if (pc.connectionState !== 'connected') return;
-      for (const s of pc.getSenders()) if (s.track) {
-        const p = s.getParameters();
-        if (!p.encodings || !p.encodings.length) return;
-        p.encodings[0].maxBitrate = 8e6; p.degradationPreference = 'maintain-resolution';
-        s.setParameters(p).catch(() => {});
-      }
-    });
+    if (pc) pc.addEventListener('connectionstatechange', () => { if (pc.connectionState === 'connected') this.guete(); });
+  }
+  // Zum Spielen reicht 720p, das hält Handy und WLAN ruhig. Volle Schärfe nur beim Ausrichten.
+  guete(scharf = this.scharf) {
+    this.scharf = scharf; const pc = this.ruf && this.ruf.peerConnection; if (!pc) return;
+    for (const s of pc.getSenders()) if (s.track) {
+      const p = s.getParameters(); if (!p.encodings || !p.encodings.length) continue;
+      const hoch = s.track.getSettings ? s.track.getSettings().height || 1080 : 1080;
+      Object.assign(p.encodings[0], { maxBitrate: scharf ? 8e6 : 3.5e6, scaleResolutionDownBy: scharf ? 1 : Math.max(1, hoch / 720) }); p.degradationPreference = 'maintain-resolution';
+      s.setParameters(p).catch(() => {});
+    }
+  }
+  // Neue Kamera in die laufende Verbindung setzen
+  tausch(strom) {
+    this.strom = strom; const pc = this.ruf && this.ruf.peerConnection, s = pc && pc.getSenders().find(x => x.track && x.track.kind === 'video');
+    if (s && pc.connectionState === 'connected') s.replaceTrack(strom.getVideoTracks()[0]).then(() => this.guete()).catch(() => this.zeigen()); else this.zeigen();
   }
 }
+// Merkt, wann zuletzt ein neues Bild in einem Video ankam
+class Puls {
+  constructor(v) {
+    this.v = v; this.neu(); this.zahl = 0; this.rate = 0; let stelle = -1, davor = 0;
+    if (v.requestVideoFrameCallback) { let vor = 0; const f = () => { const t = performance.now(); if (t - vor < 700) this.letztes = t; vor = t; this.zahl++; /* ein einzelnes Bild zählt nicht als laufendes Video */ v.requestVideoFrameCallback(f); }; v.requestVideoFrameCallback(f); }
+    else setInterval(() => { if (v.currentTime !== stelle) { stelle = v.currentTime; this.letztes = performance.now(); } }, 250);
+    setInterval(() => { this.rate = (this.zahl - davor) / 2; davor = this.zahl; }, 2000);
+  }
+  neu() { this.letztes = performance.now(); }
+  get still() { return (performance.now() - this.letztes) / 1000; }
+}
 function wachHalten() {
-  const an = () => { if (navigator.wakeLock && document.visibilityState === 'visible') navigator.wakeLock.request('screen').catch(() => {}); };
-  an();
+  let sperre = null, laeuft = false;
+  const an = async () => {
+    if (laeuft || !navigator.wakeLock || document.visibilityState !== 'visible' || (sperre && !sperre.released)) return;
+    laeuft = true; try { sperre = await navigator.wakeLock.request('screen'); } catch (e) {} laeuft = false;
+  };
+  an(); setInterval(an, 5000); // iOS beendet die Sperre manchmal von selbst
   document.addEventListener('visibilitychange', an);
 }

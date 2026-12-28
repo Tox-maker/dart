@@ -8,20 +8,44 @@ class Clip {
     if (window.MediaRecorder) this.typ = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
     this.einfach = !window.VideoEncoder; this.ton = null; this.pannen = 0;
     let n = 0; const bild = t => { requestAnimationFrame(bild); if (t - n < 30) return; n = t; this.malen(); this.kodieren(); }; requestAnimationFrame(bild);
-    setInterval(() => this.wechseln(), 1000);
+    this.pulsS = new Puls(this.scheibe); this.pulsI = new Puls(this.ich); this.hilfe = { s: 0, i: 0, sw: 0, iw: 0 }; this.beiStillstand = null;
+    setInterval(() => { this.wechseln(); this.wache(); }, 1000);
   }
   film() { const v = document.createElement('video'); v.muted = v.playsInline = v.autoplay = true; v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;bottom:0'; document.body.append(v); return v; }
   get bereit() { return (!this.einfach || !!this.typ) && this.scheibe.videoWidth > 0; }
-  setzeScheibe(s) { this.scheibe.srcObject = s; this.scheibe.play().catch(() => {}); }
+  setzeScheibe(s) { this.pulsS.neu(); this.scheibe.srcObject = s; this.scheibe.play().catch(() => {}); }
   async michFilmen(an) {
     if (this.ichStrom) { this.ichStrom.getTracks().forEach(t => t.stop()); this.ichStrom = null; this.ich.srcObject = null; }
     if (an) {
-      this.ichStrom = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }, audio: true });
-      this.ich.srcObject = this.ichStrom; this.ich.play().catch(() => {});
+      this.ichStrom = await this.holeMich();
+      this.pulsI.neu(); this.ich.srcObject = this.ichStrom; this.ich.play().catch(() => {});
     }
     this.verwerfen();
   }
-  // Ausschnitt füllt das Ziel, mittig um (mx, my)
+  // Ohne die Telefon-Filter: Sonst schneidet iOS alles weg, was keine Stimme ist, auch die Darts.
+  holeMich() { return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  // Bleibt ein Bild stehen, Stufe für Stufe wieder anstoßen: abspielen, neu einhängen, Quelle neu holen.
+  async wache() {
+    if (document.hidden) { this.pulsS.neu(); this.pulsI.neu(); return; }
+    const jetzt = performance.now(), h = this.hilfe, wecken = (v, p) => {
+      if (p.still > 1.5 && v.paused) v.play().catch(() => {});
+      if (p.still < 1) p.gehaengt = false; else if (p.still > 3 && !p.gehaengt) { p.gehaengt = true; const s = v.srcObject; v.srcObject = null; v.srcObject = s; v.play().catch(() => {}); }
+    };
+    if (this.scheibe.srcObject) {
+      wecken(this.scheibe, this.pulsS);
+      if (this.pulsS.still > 4.5 && jetzt - h.sw > 7000 && this.beiStillstand) { h.sw = jetzt; h.s++; this.beiStillstand(); }
+    }
+    const spur = this.ichStrom && this.ichStrom.getVideoTracks()[0]; if (!spur) return;
+    wecken(this.ich, this.pulsI);
+    if ((this.pulsI.still > 4.5 || spur.readyState !== 'live') && jetzt - h.iw > 7000) {
+      h.iw = jetzt; h.i++; const alt = this.ichStrom;
+      try {
+        alt.getTracks().forEach(t => t.stop()); const s = await this.holeMich();
+        if (this.ichStrom !== alt) { s.getTracks().forEach(t => t.stop()); return; } // inzwischen ausgeschaltet
+        this.ichStrom = s; this.pulsI.neu(); this.ich.srcObject = s; this.ich.play().catch(() => {}); this.tonWeg();
+      } catch (e) { this.fehler = 'iPad-Kamera: ' + e.name; }
+    }
+  }  // Ausschnitt füllt das Ziel, mittig um (mx, my)
   fuellen(v, x, y, b, h, mx, my, hoehe) {
     const vb = v.videoWidth, vh = v.videoHeight; let ah = Math.min(vh, hoehe || vh), ab = ah * b / h;
     if (ab > vb) { ab = vb; ah = ab * h / b; }
@@ -29,7 +53,7 @@ class Clip {
     this.g.drawImage(v, ax, ay, ab, ah, x, y, b, h);
   }
   malen() {
-    const g = this.g, m = this.mitte, zwei = this.ichStrom && this.ich.videoWidth;
+    const g = this.g, m = this.mitte, zwei = this.ichStrom && this.ich.videoWidth && this.pulsI.still < 2.5; // steht die iPad-Kamera, lieber die Scheibe groß als ein schwarzes Bild
     g.fillStyle = '#242424'; g.fillRect(0, 0, 1280, 720);
     if (!this.scheibe.videoWidth) { g.fillStyle = '#8d8d8d'; g.font = '64px Bebas'; g.textAlign = 'center'; g.fillText('KEIN BILD VOM HANDY', 640, 380); return; }
     const k = m ? this.scheibe.videoWidth / m.b : 1;
@@ -166,7 +190,7 @@ class Clip {
   // Für den Bericht
   get stand() {
     const o = this.auf, b = o && !o.einfach && o.schnitt.bild, s = this.tonSpur(this.ton);
-    return `Clip v17 ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'}, Clips ${this.fertige.length}, Pannen ${this.pannen} ${this.fehler}`;
+    return `Clip v18 ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'}, Clips ${this.fertige.length}, Pannen ${this.pannen}, Handybild ${this.pulsS.rate}/s neu ${this.hilfe.s}, iPad-Kamera ${this.ichStrom ? this.pulsI.rate + '/s' : 'aus'} neu ${this.hilfe.i} ${this.fehler}`;
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) clip.sichtbar = performance.now(); });
