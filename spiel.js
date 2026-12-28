@@ -3,8 +3,55 @@
 const RUNDE_ZIELE = [...Array(20).keys()].map(i => i + 1).concat(25);
 const CRICKET = [20, 19, 18, 17, 16, 15, 25];
 
+// ---------- Training: feste Folge von Aufnahmen mit je 3 Darts, immer allein ----------
+// z: Zahl, m: 2 nur Doppel, 3 nur Triple, 0 egal wo im Feld
+const _auf = (m, ...l) => l.flatMap(z => [{ z, m }, { z, m }]);
+const UEBUNGEN = {
+  warm: { name: 'Warm-up', kurz: 'Locker einwerfen, dann Triple, Bull und Doppel', text: '60 Darts, etwa 10 Minuten: erst locker auf 20, 19 und 18, dann die Triple, dann Bull und zum Schluss die Doppel 20, 16 und 10. Auf jedes Ziel 6 Darts.', runden: [..._auf(0, 20, 19, 18), ..._auf(3, 20, 19, 18), ..._auf(0, 25), ..._auf(2, 20, 16, 10)] },
+  bob: { name: 'Bob’s 27', kurz: 'Doppel unter Druck, von D1 bis Bull', text: 'Du startest mit 27 Punkten und wirfst 3 Darts auf jedes Doppel, von D1 bis D20 und dann Bull. Jeder Treffer bringt den Wert vom Doppel dazu. Triffst du mit keinem der 3 Darts, geht er einmal ab. Bei 0 oder weniger ist Schluss.', runden: [...Array(20).keys()].map(i => ({ z: i + 1, m: 2 })).concat({ z: 25, m: 2 }) },
+  punkte: { name: 'Punkte sammeln', kurz: '10 Aufnahmen, so viele Punkte wie möglich', text: '10 Aufnahmen, also 30 Darts. Hol so viele Punkte wie möglich, am besten auf die Triple 20. Gut für den Average.', runden: Array(10).fill(null) }
+};
+const zielName = r => r.z === 25 ? 'Bull' : (r.m === 3 ? 'T' : r.m === 2 ? 'D' : '') + r.z;
+const trifft = (r, f) => f.zahl === r.z && (!r.m || f.mal === r.m);
+function berechneUebung(spiel) {
+  const art = spiel.modus, runden = UEBUNGEN[art].runden, bob = art === 'bob', ziele = art === 'punkte' ? [] : [...new Set(runden.map(zielName))];
+  const s = { name: spiel.namen[0], rest: bob ? 27 : 0, legs: 0, saetze: 0, punkte: 0, darts: 0, treffer: 0, beste: 0, hoch: [0, 0, 0], finish: 0, marken: {}, letzte: [], stufen: [0, 0, 0, 0], aufAus: 0, aus: 0, quote: ziele.map(() => ({ wurf: 0, treffer: 0 })) };
+  s.vor = stand(s);
+  let nr = 0, gezaehlt = false; const neu = () => ({ start: s.rest, darts: [], fertig: false, bust: false, sieg: false, summe: 0 });
+  let zug = neu();
+  const q = () => s.quote[ziele.indexOf(zielName(runden[nr]))];
+  const schluss = () => { // Aufnahme ist komplett
+    zug.fertig = true;
+    if (bob && !zug.summe) { zug.summe = -2 * runden[nr].z; s.rest += zug.summe; }
+    zug.tot = bob && s.rest < 1;
+    if (zug.tot || nr === runden.length - 1) zug.sieg = zug.satzsieg = zug.spielsieg = true;
+  };
+  spiel.ereignisse.forEach((e, i) => {
+    if (e.art === 'dart') {
+      if (zug.fertig) return;
+      zug.darts.push({ ...e, nr: i });
+      if (art === 'punkte') { zug.summe += e.feld.wert; s.rest += e.feld.wert; }
+      else { q().wurf++; if (trifft(runden[nr], e.feld)) { q().treffer++; s.treffer++; if (bob) { zug.summe += 2 * runden[nr].z; s.rest += 2 * runden[nr].z; } } }
+      if (zug.darts.length === 3) schluss();
+      return;
+    }
+    if (zug.spielsieg) return;
+    if (!zug.fertig) { if (art !== 'punkte') q().wurf += 3 - zug.darts.length; schluss(); } // nicht erkannte Darts zählen als daneben
+    zaehlen(3); if (zug.spielsieg) { gezaehlt = true; return; }
+    s.letzte = [{ darts: zug.darts.map(d => d.feld.name), summe: zug.summe, bust: false }, ...s.letzte].slice(0, 3);
+    nr++; zug = neu();
+  });
+  function zaehlen(n) {
+    s.darts += n; s.punkte += zug.summe; s.beste = Math.max(s.beste, zug.summe);
+    if (art === 'punkte' && zug.summe >= 60) s.stufen[zug.summe === 180 ? 3 : zug.summe >= 140 ? 2 : zug.summe >= 100 ? 1 : 0]++;
+  }
+  if (zug.darts.length && !gezaehlt) zaehlen(zug.darts.length);
+  return { spieler: [s], dran: 0, zug, uhr: false, cricket: false, uebung: art, ziel: runden[nr], ziele, runde: nr + 1, runden: runden.length, leg: 1, satz: 1, legZiel: 1, satzZiel: 1, verlauf: [], folge: [] };
+}
+
 // spiel: { modus: 301|501|701|'uhr'|'cricket', doppel: bool, legs: Legs pro Satz, saetze: Sätze, namen: [], ereignisse: [{art:'dart',feld:{...}}, {art:'weiter'}] }
 function berechnen(spiel) {
+  if (UEBUNGEN[spiel.modus]) return berechneUebung(spiel);
   const uhr = spiel.modus === 'uhr', cricket = spiel.modus === 'cricket', startwert = uhr || cricket ? 0 : spiel.modus;
   const spieler = spiel.namen.map(name => ({ name, rest: startwert, legs: 0, punkte: 0, darts: 0, beste: 0, hoch: [0, 0, 0], finish: 0, treffer: 0, marken: {}, quote: uhr ? RUNDE_ZIELE.map(() => ({ wurf: 0, treffer: 0 })) : [], saetze: 0, letzte: [], stufen: [0, 0, 0, 0], aufAus: 0, aus: 0 }));
   spieler.forEach(x => x.vor = stand(x));
