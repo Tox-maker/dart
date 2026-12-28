@@ -106,7 +106,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2819"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2822"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2823"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2819"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2822"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -128,8 +128,9 @@ const netz = new Netz('ipad', m => {
   if (!spiel) return;
   if (m.art === 'dart') dart({ ...feld(m.x, m.y), x: m.x, y: m.y }, { kamera: m.nr, unsicher: m.unsicher });
   if (m.art === 'geleert') geuebt = false;
-  if (m.art === 'geleert' && amZug(berechnen(spiel)) && berechnen(spiel).zug.darts.length) weiter(false);
+  if (m.art === 'geleert' && amZug(berechnen(spiel)) && berechnen(spiel).zug.darts.length) { weiter(false); vonSelbst = performance.now(); }
 }, an => { if (an) { netz.senden({ art: 'hallo' }); if (spiel) zeigen(); } kameraZeigen(); });
+let vonSelbst = -9e9; // wann zuletzt von selbst weitergeschaltet wurde
 const KT = { aufstellen: 'Kamera wird aufgestellt', einrichten: 'Punkte bestätigen', warten: 'Kamera prüft', bereit: 'Kamera bereit', dart: 'Kamera bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
 function kameraZeigen() {
   const an = netz.offen, frisch = an && Date.now() - kameraZeit < 13000, t = !an ? 'Handy verbinden' : frisch ? KT[kameraText] || 'Kamera bereit' : 'Handy verbunden';
@@ -346,7 +347,8 @@ function weiterAnsagen() {
   if (!s.uhr && !s.cricket && ausmachen(sp.rest, 3, spiel.doppel)) sagen(sp.name + ', du brauchst ' + sp.rest);
   else if (spiel.online && amZug(s)) sagen('Du bist dran');
 }
-$('weiter').onclick = () => weiter(true);
+// Hat die App gerade selbst weitergeschaltet, würde derselbe Tipp den nächsten Spieler überspringen.
+$('weiter').onclick = () => { if (performance.now() - vonSelbst > 1500 || berechnen(spiel).zug.darts.length) weiter(true); };
 $('daneben').onclick = () => { auswahl = -1; dart({ ...feld(0, -200) }); };
 $('zurueck').onclick = () => { if (!zurueckGeht()) return; spiel.ereignisse.pop(); auswahl = -1; geaendert(); zeigen(); };
 const zurueckGeht = () => { const l = spiel.ereignisse[spiel.ereignisse.length - 1]; return !!l && (!spiel.online || l.von === seiteVon()); };
@@ -424,7 +426,7 @@ function zeigen() {
     if (!a) l.append(mach('span', 'leise', 'Noch kein Wurf'));
     else {
       l.append(...(a.darts.length ? a.darts : ['0']).map(d => mach('span', '', d === '0' ? 'Aus' : d)));
-      if (!s.uhr) l.append(mach('b', '', a.bust ? 'Bust' : '= ' + a.summe));
+      if (!s.uhr && !(s.cricket && !a.summe)) l.append(mach('b', '', a.bust ? 'Bust' : '= ' + a.summe));
       if (davor.length && !s.uhr) l.append(mach('small', '', 'davor ' + davor.map(d => d.bust ? 'Bust' : d.summe).join(', ')));
     }
     t.append(o, mach('div', 'p', wert(s, x)), n, l); t.onclick = statistik; return t;
@@ -447,7 +449,7 @@ function zeigen() {
     s.spieler.forEach(x => { const td = mach('td'); td.append(kreuz(x.marken[zahl] || 0)); tr.append(td); }); return tr;
   }));
   clip.zug({ id: (spiel.id || 0) + '-' + spiel.ereignisse.filter(e => e.art === 'weiter').length, darts: z.darts.length, fertig: z.fertig, neu: neuNr >= 0,
-    titel: { name: sp.name, darts: z.darts.map(d => dartName(d.feld)).join(' ') + (s.uhr ? '' : z.bust ? ' Bust' : ' = ' + z.summe) } });
+    titel: { name: sp.name, darts: z.darts.map(d => dartName(d.feld)).join(' ') + (s.uhr || (s.cricket && !z.summe) ? '' : z.bust ? ' Bust' : ' = ' + z.summe) } });
   scheibe.zeige(s.uhr && !z.fertig ? RUNDE_ZIELE[sp.rest] : 0);
   punkteZeigen(scheibe.marken, z.darts); punkteZeigen(gross.marken, z.darts); neuNr = -1;
   $('weiter').replaceChildren(...z.spielsieg ? ['Nochmal', mach('small', '', 'Neues Spiel')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);

@@ -166,8 +166,11 @@ function vergleich(neu, alt, breite, b, rand, schwelle = 26) {
     if (lo > 0.55 && hi < 0.97 && hi - lo < 0.09) continue;
     maske[y * w + x] = Math.min(255, d);
   }
-  // Kern = flächige Änderungen. Dünne Linien (Draht wackelt leicht) zählen hier nicht.
-  // Zusammenhängende Flecken bilden und nur die kompakten behalten.
+  return { maske, w, h, b, kern: kernVon(maske, w, h), neu, alt, breite, faktor };
+}
+// Kern = flächige Änderungen. Dünne Linien (Draht wackelt leicht) zählen hier nicht.
+// Zusammenhängende Flecken bilden und nur die kompakten behalten.
+function kernVon(maske, w, h) {
   let kern = 0;
   const gesehen = new Uint8Array(w * h), stapel = new Int32Array(w * h);
   for (let s = w + 1; s < w * (h - 1) - 1; s++) {
@@ -183,7 +186,7 @@ function vergleich(neu, alt, breite, b, rand, schwelle = 26) {
     if (k >= 25 && k > .22 * n) kern += k;
     else for (let j = 0; j < n; j++) maske[stapel[j]] = 0;
   }
-  return { maske, w, h, b, kern, neu, alt, breite, faktor };
+  return kern;
 }
 
 function findeSpitze(v, lage) {
@@ -316,7 +319,8 @@ function findeSpitze(v, lage) {
   quer += versatz;
   const q = quer + steigung * t;
   const grob = { x: ox + t * c - q * s, y: oy + t * s + q * c };
-  return feinmessen(v, grob, Math.atan2(s + steigung * c, c - steigung * s), mm, tiefe) || grob;
+  const wg = Math.atan2(s + steigung * c, c - steigung * s), fein = feinmessen(v, grob, wg, mm, tiefe);
+  return { ...(fein || { ...grob, n: -99, w: wg }), mm, tiefe };
 }
 
 // Gewichte der Feinmessung, abgestimmt an echten Würfen
@@ -379,9 +383,30 @@ function feinmessen(v, grob, w, mm, tiefe) {
     const z = best;
     for (let dw = -1; dw <= 1; dw++) for (let l = -2; l <= 2; l++) for (let q = -2; q <= 2; q++) probe(z.l + l * sl, z.q + q * sq, z.dw + dw * sw);
   }
-  return { x: grob.x - best.l * c - best.q * s, y: grob.y - best.l * s + best.q * c, n: best.n };
+  return { x: grob.x - best.l * c - best.q * s, y: grob.y - best.l * s + best.q * c, n: best.n, w: w + best.dw };
+}
+
+// Stecken seit dem letzten Bild mehrere neue Darts, werden sie einzeln herausgelöst: Spitze suchen, diesen Dart wegnehmen, im Rest weitersuchen.
+function findeSpitzen(v, lage, min, hoechstens) {
+  const funde = [], maske = v.maske;
+  let kern = v.kern, m = maske;
+  for (let nr = 0; nr < hoechstens && (!nr || kern >= min); nr++) {
+    const p = findeSpitze({ ...v, maske: m }, lage);
+    if (!p) break;
+    const c = Math.cos(p.w), s = Math.sin(p.w), rest = new Uint8Array(m), stelle = [];
+    for (let y = 0; y < v.h; y++) for (let x = 0; x < v.w; x++) {
+      const i = y * v.w + x; if (!m[i]) continue;
+      const dx = x + v.b.x0 - p.x, dy = y + v.b.y0 - p.y, t = -(dx * c + dy * s) / p.tiefe, q = Math.abs(-dx * s + dy * c) / p.mm;
+      if (t > -8 && t < 200 && q < (t < 30 ? 7 : t < 75 ? 11 : 27)) { rest[i] = 0; stelle.push(i); }
+    }
+    const k = kernVon(rest, v.w, v.h);
+    funde.push({ p, kern: kern - k, stelle });
+    kern = k; m = rest;
+  }
+  return { funde, rest: kern };
 }
 // ---------- Ablauf ----------
+const DART = 4.6; // so viel größer als die Meldeschwelle ist ein ganzer Dart mindestens (gemessen an echten Würfen: 5 bis 17)
 class Erkenner {
   constructor(melden) { this.melden = melden; this.lage = null; }
   einrichten(punkte, breite, hoehe) {
@@ -393,14 +418,15 @@ class Erkenner {
     // sichtbare Fläche eines Darts hängt davon ab, wie schräg das Handy steht
     this.flaeche = Math.PI * R.d2 * R.d2 * m * m * Math.max(0.3, Math.cos(this.lage.winkel * Math.PI / 180));
     this.breite = breite; this.hoehe = hoehe; this.stellen = []; this.klemmt = 0; this.gesucht = 0; this.korrektur = null;
-    this.leer = null; this.letzt = null; this.klein = null;
+    this.leer = null; this.letzt = null; this.klein = null; this.kleinStand = null; this.fremd = false; this.unruhe = 0;
     this.anzahl = 0; this.ziehen = false; this.offen = true; this.ruheSeit = null; this.kandidat = null;
   }
   // Aktuelles Bild gilt als leere Scheibe
-  zuruecksetzen() { this.stellen = []; this.klemmt = 0; this.leer = this.letzt = this.kandidat = null; this.anzahl = 0; this.ziehen = false; this.offen = true; }
+  zuruecksetzen() { this.fremd = false; this.stellen = []; this.klemmt = 0; this.leer = this.letzt = this.kandidat = null; this.anzahl = 0; this.ziehen = false; this.offen = true; }
 
   // Von Hand weitergeschaltet: Stecken noch Darts, erst warten, bis sie gezogen sind.
-  neueRunde() { if (this.anzahl) { this.ziehen = true; this.offen = true; } else this.zuruecksetzen(); }
+  // Ist sie schon leer, bleibt das Vergleichsbild. Ein neues würde den nächsten Dart verschlucken, wenn er schon steckt.
+  neueRunde() { if (this.anzahl) this.ziehen = true; this.offen = true; }
 
   // klein: verkleinertes Bild für die Bewegungsprüfung, voll(): liefert das ganze Bild
   bild(zeit, klein, voll) {
@@ -408,13 +434,17 @@ class Erkenner {
     const f = klein.width / this.lage.breite, b = this.b, alt = this.klein;
     this.klein = klein;
     if (!alt || alt.width !== klein.width) { this.ruheSeit = zeit; return; }
-    let anders = 0, alle = 0;
-    for (let y = Math.ceil(b.y0 * f); y < b.y1 * f; y++) {
+    // Regelt die Kamera die Helligkeit nach, ist das keine Bewegung.
+    const hell = q => { let s = 0; for (let y = Math.ceil(b.y0 * f); y < b.y1 * f; y += 2) for (let x = Math.ceil(b.x0 * f); x < b.x1 * f; x += 2) s += q.data[(y * klein.width + x) * 4 + 1]; return Math.max(1, s); };
+    const gleich = (p, q) => { const k = p / q; return k > .8 && k < 1.25 ? k : 1; }, hn = hell(klein), stand = this.kleinStand;
+    const fa = gleich(hn, hell(alt)), fs = stand ? gleich(hn, hell(stand)) : 1;
+    let anders = 0, alle = 0, neues = 0;    for (let y = Math.ceil(b.y0 * f); y < b.y1 * f; y++) {
       const z = Math.min(this.lage.hoehe - 1, Math.round(y / f)), bis = Math.min(klein.width - 1, this.rand.bis[z] * f);
       for (let x = Math.max(0, Math.ceil(this.rand.von[z] * f)); x <= bis; x++) {
         const i = (y * klein.width + x) * 4;
         alle++;
-        if (Math.abs(klein.data[i + 1] - alt.data[i + 1]) > 22) anders++;
+        if (Math.abs(klein.data[i + 1] - alt.data[i + 1] * fa) > 22) anders++;
+        if (stand && Math.abs(klein.data[i + 1] - stand.data[i + 1] * fs) > 22) neues++;
       }
     }
     // Was dauernd ein bisschen flackert (LED, Rauschen, Wackeln), gilt als Ruhe. Nur deutlich mehr ist Bewegung.
@@ -424,14 +454,15 @@ class Erkenner {
     this.info.bewegung = +(100 * teil).toFixed(2); this.info.grund = +(100 * grund).toFixed(2);
     const bewegt = teil > grenze;
     if (bewegt) { this.ruheSeit = zeit; this.offen = true; }
-    const zappelt = bewegt && v.length >= 8 && v.slice(-8).every(k => k < Math.max(.06, 2 * grund)) && zeit - (this.geprueft || 0) > 1200;
+    const zappelt = bewegt && v.length >= 5 && v.slice(-5).every(k => k < Math.max(.06, 2 * grund)) && zeit - (this.geprueft || 0) > 600;
     if (!zappelt) {
-      if (zeit - this.ruheSeit < 350) return;
-      if (this.nochmal && zeit - this.geprueft < 300) return; // Abstand zwischen den zwei Vergleichsbildern
-      if (!this.offen && zeit - (this.geprueft || 0) < 2000) return;
+      if (zeit - this.ruheSeit < 110) return;
+      if (this.nochmal && zeit - this.geprueft < 100) return; // Abstand zwischen den zwei Vergleichsbildern
+      if (!this.offen && zeit - (this.geprueft || 0) < (neues > .002 * alle ? 500 : 2000)) return; // sieht es anders aus als beim letzten Stand, früher nachsehen
     }
     this.geprueft = zeit; this.offen = false; this.nochmal = false;
     this.pruefen(voll());
+    if (!this.offen) this.kleinStand = klein;
   }
 
   // Bild an den Ringen ausrichten. null = Scheibe gerade nicht frei zu sehen.
@@ -452,7 +483,8 @@ class Erkenner {
       if (!this.leer && ++this.fehl >= 4) { this.ohneRinge = true; return neu; } // Scheibe ohne rot-grüne Ringe
       return null;
     }
-    this.fehl = 0; this.hLetzt = r.h;
+    this.fehl = 0; this.hLetzt = r.h; this.anteil = r.anteil; // so viel von den Ringen ist frei zu sehen
+    this.info.ringe = Math.round(100 * r.anteil);
     // Von Hand gesetzte Punkte liegen oft einen Hauch neben der Automatik. Diesen Unterschied beim Neu-Einmessen behalten.
     if (!this.korrektur) { const k = mal3(this.h, invers3(r.h)), z = abbilden(this.h, 0, 0), q = abbilden(k, z.x, z.y); this.korrektur = Math.hypot(q.x - z.x, q.y - z.y) < 3 ? k : [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
     const a = ausrichten(neu, this.h, r.h, this.b);
@@ -478,7 +510,7 @@ class Erkenner {
   }
   // Scheibe ist leer und das Bild hat sich verschoben: gleich neu einmessen, damit sich über den Abend nichts aufsummiert.
   frisch(roh, neu) {
-    this.stellen = []; this.klemmt = 0;
+    this.stellen = []; this.klemmt = 0; this.fremd = false;
     if (!this.ohneRinge && this.info.versatz > 4) {
       const k = this.korrektur, h = mal3(k, this.hLetzt), { verlauf, info, klein } = this, punkte = EICHPUNKTE.map(e => abbilden(h, e.x, e.y));
       try {
@@ -491,72 +523,112 @@ class Erkenner {
     this.leer = this.letzt = neu; this.anzahl = 0; this.ziehen = false;
   }
   // Sind alle gezählten Darts weg, auch wenn sich sonst etwas am Bild geändert hat (Licht, Schatten)?
-  dartsWeg(neu, faktor) {
+  dartsWeg(neu, faktor, anteil = 1) {
     const N = neu.data, L = this.leer.data;
-    return this.stellen.length > 0 && this.stellen.every(s => {
+    return this.stellen.length > 0 && this.stellen.filter(s => {
       let jetzt = 0;
       for (const i of s.pixel) for (let c = 0; c < 3; c++) jetzt += Math.abs(N[i + c] - L[i + c] * faktor[c]);
       return jetzt < .35 * s.summe;
-    });
+    }).length >= anteil * this.stellen.length;
   }
   // true, wenn derselbe unklare Zustand schon ms lang anhält
   haengt(ms) { const t = this.geprueft || 0; if (!this.klemmt) this.klemmt = t || 1; return t - this.klemmt >= ms; }
-  // Zählt erst, wenn zwei Bilder nacheinander gleich aussehen. Sonst fliegt der Dart noch, wackelt nach, oder eine Hand ist im Bild.
-  ruhig(neu, min) {
-    const alt = this.kandidat;
-    this.kandidat = neu;
-    if (alt && vergleich(neu, alt, this.lage.breite, this.b, this.rand).kern < min * .5) { this.kandidat = null; return true; }
+  // Zählt erst, wenn zwei Bilder kurz nacheinander gleich aussehen. Sonst fliegt der Dart noch, wackelt nach, oder eine Hand ist im Bild.
+  // Verglichen werden die rohen Bilder, gerechnet wird danach nur einmal. So bleibt es auch auf einem warmen Handy schnell.
+  ruhig(roh, min) {
+    const alt = this.kandidat, k = alt ? vergleich(roh, alt, this.lage.breite, this.b, this.rand).kern : 0;
+    // Flackert das Licht dauernd ein wenig, reicht nach drei Versuchen auch fast gleich.
+    if (alt && (k < min * .5 || (k < min && ++this.unruhe >= 3))) { this.kandidat = null; this.unruhe = 0; return true; }
+    this.kandidat = roh; this.offen = true; this.nochmal = true;
     if (alt) this.klemmt = 0; // es bewegt sich noch
-    this.offen = true; this.nochmal = true;
     return false;
-  }
-  pruefen(roh) {
+  }  pruefen(roh) {
+    const min = this.flaeche * 0.0012;
+    if (!this.ruhig(roh, min)) return;
     const neu = this.geradeziehen(roh);
-    if (!neu) { this.offen = true; this.war = true; this.klemmt = 0; this.kandidat = null; this.melden({ art: 'verdeckt' }); return; }
-    const br = this.lage.breite, min = this.flaeche * 0.0012, max = this.flaeche * 0.045 * Math.max(1, .9 / Math.cos(this.lage.winkel * Math.PI / 180));
-    if (!this.leer) { if (!this.ruhig(neu, min)) return; this.leer = this.letzt = neu; this.anzahl = 0; this.melden({ art: 'bereit' }); return; }
-    if (this.anzahl > 0) {
+    if (!neu) { this.offen = true; this.war = true; this.klemmt = 0; this.melden({ art: 'verdeckt' }); return; }
+    const br = this.lage.breite, max = this.flaeche * 0.045 * Math.max(1, .9 / Math.cos(this.lage.winkel * Math.PI / 180));
+    const frei = !this.ohneRinge && this.anteil >= .92; // nichts verdeckt die Ringe, also keine Hand im Bild
+    if (!this.leer) { this.leer = this.letzt = neu; this.anzahl = 0; this.melden({ art: 'bereit' }); return; }
+    if (this.anzahl > 0 || this.fremd) {
       const l = vergleich(neu, this.leer, br, this.b, this.rand);
       let leer = l.kern < min;
+      // Schon gezogen und gleich weitergeworfen, bevor die leere Scheibe zu sehen war: Runde abschließen und die neuen Darts zählen.
+      if (!leer && l.kern >= DART * min && this.dartsWeg(neu, l.faktor, .6)) {
+        const z = this.auswerten(l, min, 3);
+        if (z.sauber && z.gut.every(d => !d.weg && !this.stellen.some(s => Math.hypot(s.x - d.s.x, s.y - d.s.y) < 15))) {
+          this.stellen = []; this.klemmt = 0; this.anzahl = 0; this.ziehen = this.war = this.fremd = false; this.info.nachgeholt = (this.info.nachgeholt || 0) + 1;
+          this.melden({ art: 'geleert' }); this.eintragen(l, z.gut, neu); return;
+        }
+      }
       if (!leer && this.dartsWeg(neu, l.faktor)) { // Darts sind weg, aber ein Rest ist anders
-        if (l.kern < 2.5 * min || this.haengt(3500)) leer = true;
-        else { this.offen = true; this.kandidat = neu; return; }
+        if (l.kern < 2.5 * min || this.haengt(frei ? 500 : 3500)) leer = true;
+        else { this.offen = true; return; }
       } else if (leer || this.ziehen) this.klemmt = 0;
       if (leer) {
-        if (!this.ruhig(neu, min)) return;
-        this.frisch(roh, neu);
-        this.melden({ art: 'geleert' });
+        const gezaehlt = this.anzahl > 0; this.frisch(roh, neu); this.war = false;
+        this.melden({ art: gezaehlt ? 'geleert' : 'bereit' });
         return;
       }
     }
     if (this.ziehen) { if (this.war) { this.war = false; this.melden({ art: 'ziehen' }); } return; }
     const v = vergleich(neu, this.letzt, br, this.b, this.rand);
     if (v.kern < min) {
-      this.kandidat = null; this.klemmt = 0; this.letzt = neu;
-      if (!this.anzahl) { if (this.info.versatz > 4) this.frisch(roh, neu); else this.leer = neu; }
+      this.klemmt = 0; this.letzt = neu;
+      if (!this.anzahl && !this.fremd) { if (this.info.versatz > 4) this.frisch(roh, neu); else this.leer = neu; }
       if (this.war) { this.war = false; this.melden({ art: 'bereit' }); }
       return;
     }
-    if (!this.ruhig(neu, min)) return;
-    if (v.kern > max) { // Hand im Bild, oder das Licht hat sich geändert. Bleibt es ruhig stehen, gilt es als neuer Stand.
-      if (!this.haengt(5000)) { this.offen = true; this.war = true; this.melden({ art: 'verdeckt' }); return; }
+    const offen = 3 - this.anzahl, gezogen = this.anzahl > 0 && (offen <= 0 || this.entfernt(neu, v));
+    const z = !gezogen && v.kern <= Math.max(max, (frei ? 26 : 20) * min * offen) ? this.auswerten(v, min, offen, frei ? .35 : .2) : null;
+    if (v.kern > max && !(z && z.sauber && z.gut.length > 1)) { // Hand im Bild, oder das Licht hat sich geändert. Bleibt es ruhig stehen, gilt es als neuer Stand.
+      if (!this.haengt(frei ? 1500 : 5000)) { this.offen = true; this.war = true; this.melden({ art: 'verdeckt' }); return; }
+      if (frei && z && z.gut.length) { this.klemmt = 0; this.war = false; this.eintragen(v, z.gut, neu); return; }
       this.klemmt = 0; this.letzt = neu; this.info.licht = (this.info.licht || 0) + 1;
       if (!this.anzahl) { this.war = false; this.frisch(roh, neu); this.melden({ art: 'bereit' }); }
       return;
     }
     this.klemmt = 0; this.war = false;
-    if (this.anzahl > 0 && (this.anzahl >= 3 || this.entfernt(neu, v))) { this.ziehen = true; this.melden({ art: 'ziehen' }); return; }
-    const p = findeSpitze(v, this.lage);
-    if (!p) { this.letzt = neu; return; }
-    const s = this.lage.scheibe(p.x, p.y);
-    if (Math.hypot(s.x, s.y) > 260) { this.letzt = neu; return; }
-    { const pixel = []; let summe = 0; // merken, wo der Dart im Bild steckt
-      for (let y = 0; y < v.h; y += 2) for (let x = 0; x < v.w; x++) if (v.maske[y * v.w + x]) { const i = ((y + v.b.y0) * br + x + v.b.x0) * 4; pixel.push(i); for (let c = 0; c < 3; c++) summe += Math.abs(neu.data[i + c] - this.leer.data[i + c]); }
-      this.stellen.push({ pixel, summe }); }
-    this.letzt = neu; this.anzahl++;
-    this.melden({ art: 'dart', x: s.x, y: s.y, bild: p, feld: feld(s.x, s.y) });
+    if (gezogen) { this.ziehen = true; this.melden({ art: 'ziehen' }); return; }
+    if (z.gut.length && z.gut.every(d => d.weg)) { // der steckte schon beim Start
+      if (this.anzahl) { this.ziehen = true; this.melden({ art: 'ziehen' }); } else { this.frisch(roh, neu); this.melden({ art: 'bereit' }); }
+      return;
+    }
+    z.gut = z.gut.filter(d => !d.weg);
+    if (!z.gut.length) { this.letzt = neu; if (!this.anzahl) this.fremd = true; return; }
+    this.eintragen(v, z.gut, neu);
   }
-
+  // Welche Darts stecken in diesem Unterschied? Der erste zählt immer, weitere nur, wenn sie groß genug für einen ganzen Dart sind.
+  auswerten(v, min, hoechstens, erlaubt = .2) {
+    const { funde, rest } = findeSpitzen(v, this.lage, DART * min, hoechstens);
+    funde.forEach(d => { d.s = this.lage.scheibe(d.p.x, d.p.y); d.weg = this.verschwunden(v, d.stelle); });
+    const da = funde.filter(d => Math.hypot(d.s.x, d.s.y) <= 260), ganz = da.filter(d => d.kern >= DART * min && d.p.n > 5);
+    return { gut: ganz.length ? ganz : da.slice(0, 1), sauber: ganz.length > 0 && rest < erlaubt * v.kern };
+  }
+  // Ist hier ein Dart dazugekommen oder einer verschwunden, der schon im Vergleichsbild steckte?
+  // Die Stelle ist auf dem Bild frei, das besser zu den Farben der Felder passt.
+  verschwunden(v, stelle) {
+    const N = v.neu.data, A = v.alt.data, art = (x, y) => { const s = this.lage.scheibe(x, y), f = feld(s.x, s.y); return !f.mal || f.zahl === 25 ? -1 : (f.mal > 1 ? 2 : 0) + REIHE.indexOf(f.zahl) % 2; };
+    const farben = [0, 1, 2, 3].map(() => [[], [], []]);
+    for (let y = v.b.y0; y < v.b.y1; y += 7) for (let x = v.b.x0; x < v.b.x1; x += 7) { const k = art(x, y), i = (y * v.breite + x) * 4; if (k >= 0) for (let c = 0; c < 3; c++) farben[k][c].push(A[i + c] * v.faktor[c]); }
+    const soll = farben.map(f => f.map(l => l.sort((p, q) => p - q)[l.length >> 1] || 0));
+    let jetzt = 0, vorher = 0;
+    for (let j = 0; j < stelle.length; j += 3) {
+      const x = stelle[j] % v.w + v.b.x0, y = Math.floor(stelle[j] / v.w) + v.b.y0, k = art(x, y), i = (y * v.breite + x) * 4; if (k < 0) continue;
+      for (let c = 0; c < 3; c++) { jetzt += Math.abs(N[i + c] - soll[k][c]); vorher += Math.abs(A[i + c] * v.faktor[c] - soll[k][c]); }
+    }
+    return this.probe = [jetzt, vorher], jetzt < .6 * vorher;
+  }
+  eintragen(v, gut, neu) {
+    if (gut.length > 1) this.info.mehrere = (this.info.mehrere || 0) + 1;
+    for (const { p, s, stelle } of gut) {
+      const pixel = []; let summe = 0; // merken, wo der Dart im Bild steckt
+      for (const k of stelle) { const x = k % v.w, y = (k - x) / v.w; if (y & 1) continue; const i = ((y + v.b.y0) * v.breite + x + v.b.x0) * 4; pixel.push(i); for (let c = 0; c < 3; c++) summe += Math.abs(neu.data[i + c] - this.leer.data[i + c]); }
+      this.stellen.push({ pixel, summe, x: s.x, y: s.y }); this.anzahl++;
+      this.melden({ art: 'dart', x: s.x, y: s.y, bild: p, feld: feld(s.x, s.y) });
+    }
+    this.letzt = neu;
+  }
   // Wurde ein steckender Dart gezogen? Dann sieht die geänderte Stelle wieder aus wie die leere Scheibe.
   entfernt(neu, v) {
     const br = this.lage.breite;
