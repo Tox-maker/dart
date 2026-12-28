@@ -6,7 +6,7 @@ const CRICKET = [20, 19, 18, 17, 16, 15, 25];
 // spiel: { modus: 301|501|701|'uhr'|'cricket', doppel: bool, legs: Legs pro Satz, saetze: Sätze, namen: [], ereignisse: [{art:'dart',feld:{...}}, {art:'weiter'}] }
 function berechnen(spiel) {
   const uhr = spiel.modus === 'uhr', cricket = spiel.modus === 'cricket', startwert = uhr || cricket ? 0 : spiel.modus;
-  const spieler = spiel.namen.map(name => ({ name, rest: startwert, legs: 0, punkte: 0, darts: 0, beste: 0, s180: 0, treffer: 0, marken: {}, quote: uhr ? RUNDE_ZIELE.map(() => ({ wurf: 0, treffer: 0 })) : [], saetze: 0, letzte: [], vor: { punkte: 0, darts: 0, treffer: 0 } }));
+  const spieler = spiel.namen.map(name => ({ name, rest: startwert, legs: 0, punkte: 0, darts: 0, beste: 0, hoch: [0, 0, 0], finish: 0, treffer: 0, marken: {}, quote: uhr ? RUNDE_ZIELE.map(() => ({ wurf: 0, treffer: 0 })) : [], saetze: 0, letzte: [], vor: { punkte: 0, darts: 0, treffer: 0 } }));
   // Von 3 Legs braucht man zu zweit 2 zum Sieg, allein spielt man alle 3.
   const noetig = n => !n ? Infinity : spieler.length > 1 ? Math.ceil(n / 2) : n, legZiel = noetig(spiel.legs), satzZiel = noetig(spiel.saetze), verlauf = [];
   let runde = 1, leg = 1, satz = 1, satzAnfang = 0;
@@ -42,7 +42,7 @@ function berechnen(spiel) {
       s.punkte += zug.summe; s.darts += zug.sieg ? zug.darts.length : 3;
       s.letzte = [{ darts: zug.darts.map(d => d.feld.name), summe: zug.summe, bust: zug.bust }, ...s.letzte].slice(0, 3);
       s.beste = Math.max(s.beste, zug.summe);
-      if (!uhr && !cricket && zug.summe === 180) s.s180++;
+      if (!uhr && !cricket) { if (zug.summe >= 100) s.hoch[zug.summe === 180 ? 2 : zug.summe >= 140 ? 1 : 0]++; if (zug.sieg) s.finish = Math.max(s.finish, zug.summe); }
       if (zug.sieg) {
         s.legs++; verlauf.push({ satz, leg, sieger: dran, werte: spieler.map(imLeg) });
         spieler.forEach(x => { x.rest = startwert; x.marken = {}; x.vor = { punkte: x.punkte, darts: x.darts, treffer: x.treffer }; }); runde = 1; leg++;
