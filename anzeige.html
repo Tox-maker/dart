@@ -128,7 +128,7 @@ const netz = new Netz('ipad', m => {
   if (!spiel) return;
   if (m.art === 'dart') dart({ ...feld(m.x, m.y), x: m.x, y: m.y }, { kamera: m.nr, unsicher: m.unsicher });
   if (m.art === 'geleert') geuebt = false;
-  if (m.art === 'geleert' && amZug(berechnen(spiel)) && berechnen(spiel).zug.darts.length) { weiter(false); vonSelbst = performance.now(); }
+  if (m.art === 'geleert' && amZug(berechnen(spiel)) && berechnen(spiel).zug.darts.length) { frage = -9e9; weiter(false); vonSelbst = performance.now(); }
 }, an => { if (an) { netz.senden({ art: 'hallo' }); if (spiel) zeigen(); } kameraZeigen(); });
 let vonSelbst = -9e9; // wann zuletzt von selbst weitergeschaltet wurde
 const KT = { aufstellen: 'Kamera wird aufgestellt', einrichten: 'Punkte bestätigen', warten: 'Kamera prüft', bereit: 'Kamera bereit', dart: 'Kamera bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
@@ -347,8 +347,18 @@ function weiterAnsagen() {
   if (!s.uhr && !s.cricket && ausmachen(sp.rest, 3, spiel.doppel)) sagen(sp.name + ', du brauchst ' + sp.rest);
   else if (spiel.online && amZug(s)) sagen('Du bist dran');
 }
-// Hat die App gerade selbst weitergeschaltet, würde derselbe Tipp den nächsten Spieler überspringen.
-$('weiter').onclick = () => { if (performance.now() - vonSelbst > 1500 || berechnen(spiel).zug.darts.length) weiter(true); };
+// Nach dem Ziehen schaltet die App selbst weiter. Ein Tipp danach würde den nächsten Spieler überspringen und damit auch, wer das Leg anfängt.
+// Ohne geworfenen Dart fragt die Taste deshalb erst nach.
+let frage = -9e9;
+const fragt = s => !s.zug.darts.length && performance.now() - frage < 4000;
+$('weiter').onclick = () => {
+  const s = berechnen(spiel);
+  if (!s.zug.darts.length && amZug(s)) {
+    if (performance.now() - vonSelbst < 1500) return;
+    if (!fragt(s)) { frage = performance.now(); zeigen(); setTimeout(() => { if (spiel) zeigen(); }, 4100); return; }
+  }
+  frage = -9e9; weiter(true);
+};
 $('daneben').onclick = () => { auswahl = -1; dart({ ...feld(0, -200) }); };
 $('zurueck').onclick = () => { if (!zurueckGeht()) return; spiel.ereignisse.pop(); auswahl = -1; geaendert(); zeigen(); };
 const zurueckGeht = () => { const l = spiel.ereignisse[spiel.ereignisse.length - 1]; return !!l && (!spiel.online || l.von === seiteVon()); };
@@ -452,7 +462,7 @@ function zeigen() {
     titel: { name: sp.name, darts: z.darts.map(d => dartName(d.feld)).join(' ') + (s.uhr || (s.cricket && !z.summe) ? '' : z.bust ? ' Bust' : ' = ' + z.summe) } });
   scheibe.zeige(s.uhr && !z.fertig ? RUNDE_ZIELE[sp.rest] : 0);
   punkteZeigen(scheibe.marken, z.darts); punkteZeigen(gross.marken, z.darts); neuNr = -1;
-  $('weiter').replaceChildren(...z.spielsieg ? ['Nochmal', mach('small', '', 'Neues Spiel')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);
+  $('weiter').replaceChildren(...z.spielsieg ? ['Nochmal', mach('small', '', 'Neues Spiel')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : fragt(s) ? ['Wirklich?', mach('small', '', s.spieler.length > 1 ? sp.name + ' überspringen' : 'Runde auslassen')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);
   $('zurueck').style.opacity = zurueckGeht() ? 1 : .45; $('daneben').style.opacity = ich ? 1 : .45; $('weiter').style.opacity = ich || z.spielsieg ? 1 : .55;
   if (!ich && !z.spielsieg) $('weiter').replaceChildren(sp.name, mach('small', '', 'ist dran'));
   liveZeigen();
