@@ -83,7 +83,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2813"></script><script src="clip.js?v=2812"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2813"></script><script src="schnitt.js?v=2816"></script><script src="clip.js?v=2816"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -128,10 +128,11 @@ function protokoll(m) {
   log.push({ t: jetzt, z: m.zustand, i: m.info || {} }); if (log.length > 400) log.shift();
 }
 $('bericht').onclick = async () => {
-  const c = mach('canvas'), g = c.getContext('2d'), v = clip.scheibe, zeilen = log.slice(-60); c.width = 1280; c.height = 1420;
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 1420); if (v.videoWidth) g.drawImage(v, 0, 0, 1280, 720);
+  const c = mach('canvas'), g = c.getContext('2d'), v = clip.scheibe, zeilen = log.slice(-60); c.width = 1280; c.height = 1450;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 1450); if (v.videoWidth) g.drawImage(v, 0, 0, 1280, 720);
   g.fillStyle = '#111'; g.font = '15px monospace';
   g.fillText(new Date().toLocaleString('de-DE') + '   erster Eintrag ' + (log[0] ? new Date(log[0].t).toLocaleTimeString('de-DE') : '-') + '   Rechenzeit am Anfang ' + ((log.find(x => x.i.ms) || { i: {} }).i.ms || '-') + ' ms', 12, 744);
+  g.fillText(clip.stand, 12, 1408, 1256); g.fillText(navigator.userAgent, 12, 1430, 1256);
   zeilen.forEach((x, i) => g.fillText(new Date(x.t).toLocaleTimeString('de-DE') + ' ' + x.z.padEnd(9) + Object.entries(x.i).map(([a, b]) => a.slice(0, 4) + ' ' + b).join(' '), 12 + 634 * (i / 30 | 0), 770 + 21 * (i % 30), 620));
   const f = new File([await new Promise(r => c.toBlob(r, 'image/jpeg', .9))], 'Dart Bericht.jpg', { type: 'image/jpeg' });
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
