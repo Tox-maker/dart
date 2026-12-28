@@ -48,6 +48,8 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 .v4 .letzte,.v5 .letzte,.v6 .letzte{margin:0 -12px;padding:3px 12px 0;gap:9px;font-size:24px}.v4 .letzte small,.v5 .letzte small,.v6 .letzte small{display:none}.v4 .o,.v5 .o,.v6 .o{font-size:20px}.v4 .o>span,.v5 .o>span,.v6 .o>span{display:none}.v4 .gew,.v5 .gew,.v6 .gew{gap:8px;margin:0}
 #laenge{align-items:center;gap:8px 10px;font-size:28px}#laenge span{padding-top:4px}#laenge .weit{margin-left:28px}#laenge span+button{margin-left:2px}#laenge button{min-width:56px;padding:4px 14px 0}#laenge p{width:100%;margin:2px 0 0;text-align:center;font-size:24px;opacity:.9}
 #stattabelle table{position:static;height:auto;table-layout:auto;color:var(--tinte)}#stattabelle td{background:#fff!important;font-size:30px;padding:10px 22px 6px;border-bottom:1px solid #d9d0bf;text-align:right}#stattabelle td:first-child{text-align:left}#stattabelle tr:first-child td{font-size:26px;color:#777}#stattabelle tr:last-child td{background:var(--creme)!important}#stattabelle td.sieger{color:var(--rot)}
+#ausbild{position:relative}#ausbild canvas{display:block;max-width:100%;max-height:62vh;background:#222;touch-action:none;margin:0 auto}#austext{font-size:32px;min-height:2.1em;line-height:1.05;display:flex;align-items:center}
+.quote h3{font-size:32px;font-weight:400;margin:0 0 8px;display:flex;justify-content:space-between;gap:30px}.quote h3 span:last-child{color:var(--rot)}.zahlen{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.zahlen div{border-radius:6px;padding:8px 10px 5px;min-width:88px;display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:baseline;column-gap:4px;font-size:30px;white-space:nowrap;background:#ece7dd}.zahlen .z{font-size:20px;opacity:.75}.zahlen small{grid-column:1/-1;font-size:17px;opacity:.75}@media(max-width:900px){.zahlen{grid-template-columns:repeat(5,1fr)}}
 /* Fenster */
 .decke{position:fixed;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;z-index:5}.karte{background:#fff;color:var(--tinte);border-radius:7px;padding:26px;max-width:min(860px,94vw);max-height:94vh;overflow:auto;display:grid;gap:18px}
 .karte h2{font-size:44px;font-weight:400;margin:0}.karte p{font:18px/1.45 -apple-system,"Avenir Next","Segoe UI",sans-serif;margin:0;max-width:30em}
@@ -75,12 +77,13 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 
 <div id="hilfe" hidden role="status"><span></span><span></span></div>
 <div class="decke" id="verbinden" hidden><div class="karte"><h2>Handy verbinden</h2><div style="display:flex;gap:28px;align-items:center"><div id="qr" style="flex:none"></div><div style="display:grid;gap:14px"><p>Öffne auf dem Handy die normale Kamera-App, halte sie auf dieses Bild und tipp auf den Link. Das Handy merkt sich das iPad fürs nächste Mal.</p><span id="codetext"></span><span class="punkt" id="lage" style="padding:0"></span></div></div>
-<p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander, mit Ton.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button></div></div></div>
+<p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander, mit Ton.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="ausrichten">Kamera neu ausrichten</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button></div></div></div>
+<div class="decke" id="ausfenster" hidden><div class="karte"><h2>Kamera ausrichten</h2><div id="ausbild"><canvas id="ausflaeche" width="1280" height="720"></canvas></div><span id="austext" role="status"></span><div class="reihe"><button class="haupt" id="auspasst">Punkte passen</button><button id="ausnochmal">Nochmal suchen</button><button id="aushand">Von Hand</button><button id="ausweg">Abbrechen</button></div></div></div>
 <div class="decke" id="korrektur" hidden><div class="karte"><span id="kfrage" style="font-size:36px"></span><div id="gross"></div><button data-zu style="color:var(--tinte)">Abbrechen</button></div></div>
-<div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
+<div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2812"></script><script src="clip.js?v=2812"></script>
+<script src="schrift.js"></script><script src="erkennung.js"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2813"></script><script src="clip.js?v=2812"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -96,17 +99,20 @@ alle('[data-zu]').forEach(b => b.onclick = () => { b.closest('.decke').hidden = 
 let code = localStorage.getItem('ipadcode'); if (!code) localStorage.setItem('ipadcode', code = neuerCode());
 const netz = new Netz('ipad', m => {
   if (m.art === 'kamera') { kameraZeit = Date.now(); kameraText = m.zustand; hilfe = m.hilfe; kameraZeigen(); }
+  if (m.art === 'gitter') { gitter = m; ausFehler = ''; if ($('ausfenster').hidden) ausOeffnen(); else ausZeigen(); }
+  if (m.art === 'gitterfehler') { ausFehler = m.text; ausZeigen(); }
   if (m.art === 'mitte') clip.mitte = m;
   if (!spiel) return;
   if (m.art === 'dart') dart({ ...feld(m.x, m.y), x: m.x, y: m.y }, { kamera: m.nr, unsicher: m.unsicher });
   if (m.art === 'geleert' && berechnen(spiel).zug.darts.length) weiter(false);
 }, an => { if (an) { netz.senden({ art: 'hallo' }); if (spiel) zeigen(); } kameraZeigen(); });
-const KT = { aufstellen: 'Kamera wird aufgestellt', einrichten: 'Am Handy bestätigen', warten: 'Kamera prüft', bereit: 'Kamera bereit', dart: 'Kamera bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
+const KT = { aufstellen: 'Kamera wird aufgestellt', einrichten: 'Punkte bestätigen', warten: 'Kamera prüft', bereit: 'Kamera bereit', dart: 'Kamera bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
 function kameraZeigen() {
   const an = netz.offen, frisch = an && Date.now() - kameraZeit < 13000, t = !an ? 'Handy verbinden' : frisch ? KT[kameraText] || 'Kamera bereit' : 'Handy verbunden';
   alle('.kam').forEach(e => { e.classList.toggle('an', an); e.textContent = t; });
   $('lage').className = 'punkt' + (an ? ' an' : ''); $('lage').textContent = an ? t : 'Wartet auf das Handy';
-  $('hilfe').hidden = !frisch || !hilfe || !$('verbinden').hidden;
+  $('ausrichten').hidden = !frisch; ausZeigen();
+  $('hilfe').hidden = !frisch || !hilfe || !$('verbinden').hidden || !$('ausfenster').hidden;
   if (hilfe) { $('hilfe').children[0].textContent = hilfe.pfeil; $('hilfe').children[1].textContent = hilfe.text; }
   $('istleer').hidden = !frisch || kameraText !== 'ziehen';
   $('clip').disabled = !clip.bereit && !clip.fertige.length;
@@ -114,6 +120,53 @@ function kameraZeigen() {
 alle('.kam').forEach(b => b.onclick = () => { $('verbinden').hidden = false; kameraZeigen(); });
 $('verbinden').querySelector('[data-zu]').addEventListener('click', kameraZeigen);
 $('istleer').onclick = () => netz.senden({ art: 'leer' });
+// Ausrichten: Das iPad zeigt das Handybild mit Gitter, das Handy bleibt unberührt.
+let gitter = null, ausLaeuft = false, ausSeit = 0, ausFehler = '', ausGriff = null;
+const ausSenden = (was, mehr) => netz.senden({ art: 'ausrichten', was, ...mehr });
+function ausOeffnen() { ausLaeuft = false; ausSeit = Date.now(); $('verbinden').hidden = true; $('ausfenster').hidden = false; ausZeigen(); ausMalen(); }
+function ausStart() { gitter = null; ausFehler = ''; ausSenden('start'); ausOeffnen(); setTimeout(ausZeigen, 3500); }
+function ausZeigen() {
+  if ($('ausfenster').hidden) return;
+  const an = kameraText === 'aufstellen' || kameraText === 'einrichten';
+  if (an) ausLaeuft = true; else if (ausLaeuft) { $('ausfenster').hidden = true; gitter = null; return; }
+  const da = gitter && kameraText === 'einrichten';
+  $('auspasst').hidden = !da; $('ausnochmal').hidden = !da; $('aushand').hidden = !!da;
+  $('austext').textContent = !netz.offen ? 'Die Verbindung zum Handy ist gerade weg.' : ausFehler ? ausFehler : da ? 'Liegt das Gitter auf den Drähten? Sonst zieh die gelben Punkte zurecht.'
+    : ausLaeuft ? (hilfe ? hilfe.text : 'Ich suche die Scheibe.') : Date.now() - ausSeit > 3000 ? 'Das Handy antwortet nicht. Lade dort die Seite einmal neu.' : 'Ich suche die Scheibe. Alle Darts müssen draußen sein.';
+}
+function ausMalen() {
+  if ($('ausfenster').hidden) return;
+  requestAnimationFrame(ausMalen);
+  const c = $('ausflaeche'), g = c.getContext('2d'), v = clip.scheibe;
+  if (v.videoWidth) { const hoch = Math.round(1280 * v.videoHeight / v.videoWidth); if (c.height !== hoch) c.height = hoch; g.drawImage(v, 0, 0, c.width, c.height); } else { g.fillStyle = '#222'; g.fillRect(0, 0, c.width, c.height); }
+  if (!gitter) return;
+  const k = c.width / gitter.b, h = homographie(EICHPUNKTE, gitter.punkte); if (!h) return;
+  const p = (r, a) => { const q = abbilden(h, r * Math.sin(a * Math.PI / 180), -r * Math.cos(a * Math.PI / 180)); return [q.x * k, q.y * k]; };
+  g.lineWidth = 2; g.strokeStyle = 'rgba(80,230,255,.95)';
+  for (const r of [R.halb, R.t1, R.t2, R.d1, R.d2]) { g.beginPath(); for (let a = 0; a <= 360; a += 4) g.lineTo(...p(r, a)); g.stroke(); }
+  for (let a = 9; a < 360; a += 18) { g.beginPath(); g.moveTo(...p(R.halb, a)); g.lineTo(...p(R.d2, a)); g.stroke(); }
+  g.lineWidth = 5; g.strokeStyle = '#ffd23f';
+  gitter.punkte.forEach(q => { g.beginPath(); g.arc(q.x * k, q.y * k, 20, 0, 7); g.stroke(); });
+  if (ausGriff) { // Lupe in der Ecke gegenüber vom Finger
+    const q = gitter.punkte[ausGriff.i], s = v.videoWidth / gitter.b, x0 = q.x * k > 640 ? 20 : 960;
+    g.fillStyle = '#000'; g.fillRect(x0, 20, 300, 300); g.drawImage(v, (q.x - 45) * s, (q.y - 45) * s, 90 * s, 90 * s, x0, 20, 300, 300);
+    g.lineWidth = 3; g.strokeRect(x0, 20, 300, 300); g.beginPath(); g.moveTo(x0 + 150, 110); g.lineTo(x0 + 150, 230); g.moveTo(x0 + 90, 170); g.lineTo(x0 + 210, 170); g.stroke();
+  }
+}
+{
+  const c = $('ausflaeche'), ort = e => { const r = c.getBoundingClientRect(), f = gitter.b / r.width; return { x: (e.clientX - r.left) * f, y: (e.clientY - r.top) * f }; };
+  c.onpointerdown = e => {
+    if (!gitter) return; const o = ort(e), weit = q => Math.hypot(q.x - o.x, q.y - o.y), i = gitter.punkte.reduce((b, q, j) => weit(q) < weit(gitter.punkte[b]) ? j : b, 0), q = gitter.punkte[i];
+    if (weit(q) > gitter.b * .1) return;
+    ausGriff = { i, x: q.x - o.x * .5, y: q.y - o.y * .5 }; c.setPointerCapture(e.pointerId); // halbes Tempo, damit es genau wird
+  };
+  c.onpointermove = e => { if (!ausGriff || !gitter) return; const o = ort(e); gitter.punkte[ausGriff.i] = { x: Math.min(gitter.b, Math.max(0, ausGriff.x + o.x * .5)), y: Math.min(gitter.h, Math.max(0, ausGriff.y + o.y * .5)) }; };
+  c.onpointerup = c.onpointercancel = () => { if (!ausGriff) return; ausGriff = null; ausFehler = ''; ausZeigen(); if (gitter) ausSenden('punkte', { punkte: gitter.punkte }); };
+}
+$('ausrichten').onclick = $('ausnochmal').onclick = ausStart;
+$('auspasst').onclick = () => ausSenden('passt');
+$('aushand').onclick = () => ausSenden('hand');
+$('ausweg').onclick = () => { ausSenden('abbruch'); $('ausfenster').hidden = true; gitter = null; kameraZeigen(); };
 $('codetext').textContent = code.slice(0, 4) + ' ' + code.slice(4);
 { const q = qrcode(0, 'M'); q.addData(new URL('kamera.html#' + code, location.href).href); q.make(); $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }); }
 
@@ -216,6 +269,7 @@ function dart(f, mehr = {}) {
   else if (s.uhr) { if (f.zahl === RUNDE_ZIELE[vorher.spieler[vorher.dran].rest]) sagen('Treffer'); }
   else if (z.fertig) sagen(z.summe === 180 && !s.cricket ? 'Einhundertachtzig!' : z.summe ? '' + z.summe : s.cricket ? '' : 'Keine Punkte');
   zeigen();
+  if (s.uhr && (z.spielsieg || (z.sieg && s.legZiel === Infinity))) setTimeout(() => { if (spiel && berechnen(spiel).zug.sieg) statistik(); }, 1800);
 }
 const gewinn = s => s.zug.spielsieg ? 'gewinnt das Spiel' : s.zug.satzsieg && s.satzZiel > 1 ? 'gewinnt den Satz' : 'gewinnt das Leg';
 function weiter(vonHand) {
@@ -275,7 +329,18 @@ function statistik() {
   s.verlauf.forEach(v => zeile(name(v.satz, v.leg), v.werte.map(x => schnitt(s, x)), v.sieger));
   zeile(name(s.satz, s.leg), s.spieler.map(x => schnitt(s, imLeg(x))), s.zug.sieg ? s.dran : -1);
   zeile('Gesamt', s.spieler.map(x => schnitt(s, x)));
-  $('stattitel').textContent = s.uhr ? 'Trefferquote pro Leg' : 'Schnitt pro Leg'; $('stattabelle').replaceChildren(t); $('statistik').hidden = false;
+  $('quoten').hidden = !s.uhr; $('quoten').replaceChildren(...!s.uhr ? [] : s.spieler.map(x => {
+    const b = mach('div', 'quote'), k = mach('h3'), l = mach('div', 'zahlen');
+    k.append(mach('span', '', x.name), mach('span', '', x.darts ? 'Gesamt ' + schnitt(s, x) + ' (' + x.treffer + ' von ' + x.darts + ')' : 'Noch kein Wurf'));
+    l.append(...x.quote.map((q, i) => {
+      const e = mach('div'), p = q.wurf ? Math.round(100 * q.treffer / q.wurf) : 0;
+      if (q.wurf) e.style.background = `hsl(${p * 1.3} 62% 78%)`;
+      e.append(mach('span', 'z', RUNDE_ZIELE[i] === 25 ? 'Bull' : RUNDE_ZIELE[i]), mach('span', '', q.wurf ? p + ' %' : '–'), mach('small', '', q.wurf ? q.treffer + ' von ' + q.wurf : 'offen')); return e;
+    }));
+    b.append(k, l); return b;
+  }));
+  $('stattabelle').hidden = s.uhr && s.legZiel === 1 && s.satzZiel === 1;
+  $('stattitel').textContent = s.uhr ? 'Trefferquote' : 'Schnitt pro Leg'; $('stattabelle').replaceChildren(t); $('statistik').hidden = false;
 }
 const PFEIL = '<svg viewBox="0 0 62 16"><path d="M0 8h26" stroke="#3a3a3a" stroke-width="1.6"/><path d="M24 5.5h20v5H24z" fill="#3a3a3a"/><path d="M42 7l5-6h12l3 7-3 7H47l-5-6z" fill="#3a3a3a"/></svg>';
 $('pfeile').innerHTML = PFEIL.repeat(3);

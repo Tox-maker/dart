@@ -37,13 +37,26 @@ const netz = new Netz('handy', m => {
   if (m.art === 'stand') $('stand').textContent = m.text;
   if (m.art === 'neu' && !eichen && !auf) { erkenner.neueRunde(); treffer = []; zustand = erkenner.ziehen ? 'ziehen' : 'warten'; melden(); $('treffer').textContent = ''; zeichnen(); }
   if (m.art === 'leer' && !eichen && !auf) $('leer').click();
-  if (m.art === 'hallo') melden();
+  if (m.art === 'hallo') { melden(); gitterSenden(); }
+  // Ausrichten vom iPad aus, damit niemand das Handy anfassen muss
+  if (m.art === 'ausrichten' && quelle && B) {
+    if (m.was === 'start' && !auf) aufStart();
+    if (m.was === 'hand' && auf) eichStart();
+    if (m.was === 'punkte' && eichen) { punkte = m.punkte; zeichnen(); }
+    if (m.was === 'abbruch' && (auf || eichen)) {
+      const alt = localStorage.getItem('eichung' + (demo ? 'demo' : '') + B + 'x' + H);
+      if (auf) eichStart();
+      if (alt) { punkte = JSON.parse(alt); $('fertig').click(); }
+    }
+    if (m.was === 'passt' && eichen) { $('fertig').click(); if (eichen) netz.senden({ art: 'gitterfehler', text: $('hinweis').textContent }); }
+  }
 }, ok => { online = ok; anzeigen(); if (ok && quelle) { melden(); mitteSenden(); } });
 // Code vom iPad: aus dem QR-Link, sonst vom letzten Mal, sonst von Hand
 const reinCode = t => (t || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 let code = reinCode(location.hash.slice(1)) || localStorage.getItem('code') || '';
 $('code').value = code;
 if (code.length === 8) { localStorage.setItem('code', code); netz.start(code); }
+function gitterSenden() { if (eichen) netz.senden({ art: 'gitter', b: B, h: H, punkte }); }
 function mitteSenden() {
   if (!punkte || eichen || auf) return;
   const h = homographie(EICHPUNKTE, punkte), m = abbilden(h, 0, 0);
@@ -147,7 +160,7 @@ function aufFertig() {
   gg.drawImage(quelle, 0, 0, B, H);
   const genau = verfeinern(gg.getImageData(0, 0, B, H), h);
   if (!genau) { auf.gut = 0; return; }
-  punkte = genau.punkte; sagen('Perfekt! Schau, ob das Gitter auf den Drähten liegt, und tipp dann auf Punkte passen.');
+  punkte = genau.punkte; sagen('Perfekt! Schau, ob das Gitter auf den Drähten liegt, und tipp dann auf dem iPad auf Punkte passen.');
   eichStart('Gefunden! Liegt das Gitter genau auf den Drähten? Sonst die 4 Punkte nachziehen.');
 }
 $('hand').onclick = () => eichStart();
@@ -158,7 +171,7 @@ function eichStart(text) {
   eichen = true; zustand = 'einrichten';
   $('hinweis').textContent = typeof text === 'string' ? text : 'Zieh die 4 Punkte auf die Außenkante vom Doppelring, genau auf den Draht zwischen den zwei Zahlen. Das Gitter muss auf den Drähten liegen.';
   $('fertig').hidden = false; $('eichen').hidden = $('leer').hidden = true; $('treffer').textContent = '';
-  melden(); zeichnen();
+  melden(); gitterSenden(); zeichnen();
 }
 $('leer').onclick = () => { erkenner.zuruecksetzen(); treffer = []; $('treffer').textContent = ''; zustand = 'warten'; melden(); zeichnen(); };
 $('fertig').onclick = () => {
@@ -243,5 +256,5 @@ $('buehne').onpointermove = e => {
   c.fillStyle = '#000'; c.fillRect(0, 0, 150, 150); c.drawImage(quelle, p.x - w / 2, p.y - w / 2, w, w, 0, 0, 150, 150);
   c.strokeStyle = '#ffd23f'; c.beginPath(); c.moveTo(75, 45); c.lineTo(75, 105); c.moveTo(45, 75); c.lineTo(105, 75); c.stroke();
 };
-$('buehne').onpointerup = $('buehne').onpointercancel = () => { zieht = -1; $('lupe').style.display = 'none'; };
+$('buehne').onpointerup = $('buehne').onpointercancel = () => { if (zieht >= 0) gitterSenden(); zieht = -1; $('lupe').style.display = 'none'; };
 </script></body></html>
