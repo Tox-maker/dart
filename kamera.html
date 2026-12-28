@@ -16,16 +16,18 @@ button.rot{background:#eda526;color:#2b2b2b}#code{font:400 34px/1 Bebas,"DIN Con
 #helfer{position:fixed;z-index:3;inset:auto 0 0 0;padding:14px 20px calc(14px + env(safe-area-inset-bottom));background:rgba(29,29,29,.88);display:flex;align-items:center;gap:20px}
 #pfeil{font:800 76px/1 system-ui;color:#ffd23f;min-width:84px;text-align:center}#pfeil:empty{display:none}
 #ansage{font:400 clamp(30px,5.4vw,50px)/1.1 Bebas,"DIN Condensed","Arial Narrow",sans-serif;flex:1}#helfer.gut{background:#1d7a4c}#helfer.gut #pfeil{color:#fff}
+#dunkel{position:fixed;inset:0;z-index:4;background:#000;color:#6a6a6a;display:grid;place-content:center;text-align:center;font-size:17px}
 [hidden]{display:none!important}
 </style></head><body>
 <div id="buehne"><video id="video" playsinline muted></video><canvas id="linien"></canvas></div><canvas id="lupe" width="150" height="150"></canvas>
 <div class="leiste" id="oben"><span class="chip" id="status">Startet</span><span class="chip" id="stand"></span><span class="chip" id="treffer"></span></div>
 <div class="leiste" id="unten"><span class="chip" id="hinweis"></span><button id="fertig" class="rot" hidden>Punkte passen</button><button id="nochmal" hidden>Nochmal suchen</button><button id="eichen" hidden>Neu aufstellen</button><button id="leer" hidden>Scheibe ist leer</button></div>
 <div id="helfer" hidden><span id="pfeil" aria-hidden="true"></span><span id="ansage" role="status"></span><button id="hand">Von Hand</button></div>
+<div id="dunkel" hidden><span>Kamera läuft. Der Bildschirm ist dunkel, damit das Handy kühl bleibt.<br>Ausrichten kannst du auf dem iPad.</span></div>
 <div id="start"><h1>Handy als Kamera</h1>
 <p>Stell das Stativ schräg vor die Scheibe, Handy quer, Hauptkamera zur Scheibe. Zieh vorher alle Darts raus.</p>
 <p>Danach sage ich dir an, wohin du es schieben sollst. Mach dafür den Ton an.</p><label>Code vom iPad <input id="code" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button class="rot" id="los">Kamera starten</button><p id="fehler" role="alert"></p></div>
-<script src="schrift.js"></script><script src="erkennung.js"></script><script src="peerjs.js"></script><script src="verbindung.js"></script><script src="aufstellen.js"></script><script src="szene.js"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="verbindung.js"></script><script src="aufstellen.js"></script><script src="szene.js"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), demo = new URLSearchParams(location.search).has('demo');
@@ -66,7 +68,13 @@ const TEXT = { aufstellen: 'Aufstellen', einrichten: 'Einrichten', warten: 'Prü
 function anzeigen() { $('status').textContent = online ? TEXT[zustand] : 'Suche das iPad'; }
 function melden() { netz.senden({ art: 'kamera', zustand, info: erkenner.info, hilfe: auf && auf.jetzt ? { text: auf.jetzt.text, pfeil: auf.jetzt.pfeil } : null }); anzeigen(); }
 setInterval(() => { if (quelle) melden(); }, 5000);
+// Dunkler Bildschirm nach 20 Sekunden: Ein heißes Handy wird langsam. Antippen zeigt das Bild wieder.
+let hellSeit = Date.now();
+const wecken = () => { hellSeit = Date.now(); $('dunkel').hidden = true; };
+$('dunkel').onclick = wecken;
+setInterval(() => { if (auf || eichen || !quelle || !$('start').hidden) wecken(); else if (Date.now() - hellSeit > 20000) $('dunkel').hidden = false; }, 1000);
 const erkenner = new Erkenner(m => {
+  if (m.art === 'verschoben') { punkte = m.punkte; localStorage.setItem('eichung' + (demo ? 'demo' : '') + B + 'x' + H, JSON.stringify(punkte)); mitteSenden(); return; }
   if (m.art === 'dart') {
     const nr = Date.now();
     treffer.push(m); $('treffer').textContent = m.feld.name === '0' ? 'Daneben' : m.feld.name;
@@ -193,7 +201,9 @@ function schritt() {
   if (auf) return aufSchritt();
   if (eichen) return;
   gk.drawImage(quelle, 0, 0, klein.width, klein.height);
-  erkenner.bild(performance.now(), gk.getImageData(0, 0, klein.width, klein.height), () => { gg.drawImage(quelle, 0, 0, B, H); return gg.getImageData(0, 0, B, H); });
+  const t = performance.now(); let voll = false;
+  erkenner.bild(t, gk.getImageData(0, 0, klein.width, klein.height), () => { voll = true; gg.drawImage(quelle, 0, 0, B, H); return gg.getImageData(0, 0, B, H); });
+  if (voll) erkenner.info.ms = Math.round(.8 * (erkenner.info.ms || performance.now() - t) + .2 * (performance.now() - t)); // Rechenzeit je Prüfung, steigt bei Hitze
 }
 function groesseGleich() { return demo || (quelle.videoWidth === B && quelle.videoHeight === H); }
 

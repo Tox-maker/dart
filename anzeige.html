@@ -77,13 +77,13 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 
 <div id="hilfe" hidden role="status"><span></span><span></span></div>
 <div class="decke" id="verbinden" hidden><div class="karte"><h2>Handy verbinden</h2><div style="display:flex;gap:28px;align-items:center"><div id="qr" style="flex:none"></div><div style="display:grid;gap:14px"><p>Öffne auf dem Handy die normale Kamera-App, halte sie auf dieses Bild und tipp auf den Link. Das Handy merkt sich das iPad fürs nächste Mal.</p><span id="codetext"></span><span class="punkt" id="lage" style="padding:0"></span></div></div>
-<p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander, mit Ton.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="ausrichten">Kamera neu ausrichten</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button></div></div></div>
+<p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander, mit Ton.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="ausrichten">Kamera neu ausrichten</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button><button id="bericht">Bericht für Claude</button></div></div></div>
 <div class="decke" id="ausfenster" hidden><div class="karte"><h2>Kamera ausrichten</h2><div id="ausbild"><canvas id="ausflaeche" width="1280" height="720"></canvas></div><span id="austext" role="status"></span><div class="reihe"><button class="haupt" id="auspasst">Punkte passen</button><button id="ausnochmal">Nochmal suchen</button><button id="aushand">Von Hand</button><button id="ausweg">Abbrechen</button></div></div></div>
 <div class="decke" id="korrektur" hidden><div class="karte"><span id="kfrage" style="font-size:36px"></span><div id="gross"></div><button data-zu style="color:var(--tinte)">Abbrechen</button></div></div>
 <div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2813"></script><script src="clip.js?v=2812"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js"></script><script src="spiel.js?v=2813"></script><script src="clip.js?v=2812"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -98,7 +98,7 @@ alle('[data-zu]').forEach(b => b.onclick = () => { b.closest('.decke').hidden = 
 // ---------- Verbindung ----------
 let code = localStorage.getItem('ipadcode'); if (!code) localStorage.setItem('ipadcode', code = neuerCode());
 const netz = new Netz('ipad', m => {
-  if (m.art === 'kamera') { kameraZeit = Date.now(); kameraText = m.zustand; hilfe = m.hilfe; kameraZeigen(); }
+  if (m.art === 'kamera') { kameraZeit = Date.now(); kameraText = m.zustand; hilfe = m.hilfe; protokoll(m); kameraZeigen(); }
   if (m.art === 'gitter') { gitter = m; ausFehler = ''; if ($('ausfenster').hidden) ausOeffnen(); else ausZeigen(); }
   if (m.art === 'gitterfehler') { ausFehler = m.text; ausZeigen(); }
   if (m.art === 'mitte') clip.mitte = m;
@@ -120,6 +120,23 @@ function kameraZeigen() {
 alle('.kam').forEach(b => b.onclick = () => { $('verbinden').hidden = false; kameraZeigen(); });
 $('verbinden').querySelector('[data-zu]').addEventListener('click', kameraZeigen);
 $('istleer').onclick = () => netz.senden({ art: 'leer' });
+// Bericht: ein Bild mit Kamerabild und Protokoll, falls die Erkennung hakt. Es bleibt auf dem iPad, bis man es selbst teilt.
+const log = [];
+function protokoll(m) {
+  const l = log[log.length - 1], jetzt = Date.now();
+  if (l && l.z === m.zustand && jetzt - l.t < 60000) return;
+  log.push({ t: jetzt, z: m.zustand, i: m.info || {} }); if (log.length > 400) log.shift();
+}
+$('bericht').onclick = async () => {
+  const c = mach('canvas'), g = c.getContext('2d'), v = clip.scheibe, zeilen = log.slice(-60); c.width = 1280; c.height = 1420;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 1280, 1420); if (v.videoWidth) g.drawImage(v, 0, 0, 1280, 720);
+  g.fillStyle = '#111'; g.font = '15px monospace';
+  g.fillText(new Date().toLocaleString('de-DE') + '   erster Eintrag ' + (log[0] ? new Date(log[0].t).toLocaleTimeString('de-DE') : '-') + '   Rechenzeit am Anfang ' + ((log.find(x => x.i.ms) || { i: {} }).i.ms || '-') + ' ms', 12, 744);
+  zeilen.forEach((x, i) => g.fillText(new Date(x.t).toLocaleTimeString('de-DE') + ' ' + x.z.padEnd(9) + Object.entries(x.i).map(([a, b]) => a.slice(0, 4) + ' ' + b).join(' '), 12 + 634 * (i / 30 | 0), 770 + 21 * (i % 30), 620));
+  const f = new File([await new Promise(r => c.toBlob(r, 'image/jpeg', .9))], 'Dart Bericht.jpg', { type: 'image/jpeg' });
+  if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); } catch (e) {} return; }
+  const a = mach('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+};
 // Ausrichten: Das iPad zeigt das Handybild mit Gitter, das Handy bleibt unberührt.
 let gitter = null, ausLaeuft = false, ausSeit = 0, ausFehler = '', ausGriff = null;
 const ausSenden = (was, mehr) => netz.senden({ art: 'ausrichten', was, ...mehr });
