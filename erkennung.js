@@ -390,7 +390,7 @@ function feinmessen(v, grob, w, mm, tiefe) {
 function findeSpitzen(v, lage, min, hoechstens) {
   const funde = [], maske = v.maske;
   let kern = v.kern, m = maske;
-  for (let nr = 0; nr < hoechstens && (!nr || kern >= min); nr++) {
+  for (let nr = 0; nr < 6 && funde.length < hoechstens && (!nr || kern >= min); nr++) {
     const p = findeSpitze({ ...v, maske: m }, lage);
     if (!p) break;
     const c = Math.cos(p.w), s = Math.sin(p.w), rest = new Uint8Array(m), stelle = [];
@@ -400,7 +400,13 @@ function findeSpitzen(v, lage, min, hoechstens) {
       if (t > -8 && t < 200 && q < (t < 30 ? 7 : t < 75 ? 11 : 27)) { rest[i] = 0; stelle.push(i); }
     }
     const k = kernVon(rest, v.w, v.h);
-    funde.push({ p, kern: kern - k, stelle });
+    // Liegt das Stück auf einem schon gefundenen Dart und ist viel kleiner, ist es ein Rest davon (Spitze, Schaft) und kein eigener Dart.
+    const teil = funde.find(f => {
+      const a = Math.cos(f.p.w), b = Math.sin(f.p.w), dx = p.x - f.p.x, dy = p.y - f.p.y, t = -(dx * a + dy * b) / p.tiefe, q = Math.abs(-dx * b + dy * a) / p.mm;
+      return kern - k < .5 * f.kern && t > -15 && t < 200 && q < 16;
+    });
+    if (teil) { teil.kern += kern - k; for (const i of stelle) teil.stelle.push(i); }
+    else funde.push({ p, kern: kern - k, stelle });
     kern = k; m = rest;
   }
   return { funde, rest: kern };
@@ -468,15 +474,8 @@ class Erkenner {
   // Bild an den Ringen ausrichten. null = Scheibe gerade nicht frei zu sehen.
   geradeziehen(neu) {
     if (this.ohneRinge) return neu;
-    let r = verfeinern(neu, this.hLetzt) || verfeinern(neu, this.h);
-    // So lange nachstellen, bis sich nichts mehr verschiebt. Halb ausgerichtet sehen alle Drähte wie Änderungen aus.
-    for (let i = 0; r && i < 12; i++) {
-      const n = verfeinern(neu, r.h);
-      if (!n) { r = null; break; }
-      const weg = Math.max(...n.punkte.map((p, k) => Math.hypot(p.x - r.punkte[k].x, p.y - r.punkte[k].y)));
-      r = n;
-      if (weg < .12) break;
-    }
+    let r = this.einrasten(neu, this.hLetzt) || this.einrasten(neu, this.h);
+    if (r && r.anteil < .92) r = this.besser(neu, r);
     if (r && r.anteil < .4) r = null;
     if (!r && this.leer && ++this.fehl >= 3) r = this.wiederfinden(neu);
     if (!r) {
@@ -491,6 +490,31 @@ class Erkenner {
     this.info.versatz = +a.versatz.toFixed(1);
     return a.bild;
   }
+  // So lange nachstellen, bis sich nichts mehr verschiebt. Halb ausgerichtet sehen alle Drähte wie Änderungen aus.
+  einrasten(neu, h) {
+    let r = verfeinern(neu, h);
+    for (let i = 0; r && i < 12; i++) {
+      const n = verfeinern(neu, r.h);
+      if (!n) return null;
+      const weg = Math.max(...n.punkte.map((p, k) => Math.hypot(p.x - r.punkte[k].x, p.y - r.punkte[k].y)));
+      r = n;
+      if (weg < .12) break;
+    }
+    return r;
+  }
+  // Nach einem Ruckler kann das Gitter schief einrasten und bliebe dann dort hängen. Zu sehen ist das an fehlenden Ringstücken.
+  // Dann von leicht gedrehten Stellungen aus neu suchen und nehmen, was am besten passt.
+  besser(neu, r) {
+    const h0 = r.h, m = abbilden(h0, 0, 0); let best = r;
+    for (const grad of [-2.5, 2.5, -5, 5]) {
+      const a = grad * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), d = [c, -s, m.x - c * m.x + s * m.y, s, c, m.y - s * m.x - c * m.y, 0, 0, 1], n = this.einrasten(neu, mal3(d, h0));
+      if (n && n.anteil > best.anteil + .02) best = n;
+      if (best.anteil >= .95) break;
+    }
+    if (best.anteil < .92) { const n = this.wiederfinden(neu); if (n && n.anteil > best.anteil + .02) best = n; }
+    if (best !== r) this.info.schief = (this.info.schief || 0) + 1;
+    return best;
+  }
   // Stativ stark verrutscht: Scheibe im ganzen Bild neu suchen, höchstens alle 2 Sekunden.
   wiederfinden(neu) {
     const t = performance.now();
@@ -500,7 +524,7 @@ class Erkenner {
     for (let y = 0; y < k.height; y++) for (let x = 0, o = Math.floor(y * s) * neu.width; x < k.width; x++) Z[y * k.width + x] = Q[o + Math.floor(x * s)];
     const f = findeScheibe(k);
     if (!f || !f.h) return null;
-    const r = verfeinern(neu, f.h.map((q, i) => i < 6 ? q * s : q));
+    const r = this.einrasten(neu, f.h.map((q, i) => i < 6 ? q * s : q));
     if (!r || r.anteil < .4) return null;
     const dreh = h => { const m = abbilden(h, 0, 0), o = abbilden(h, 0, -100); return Math.atan2(o.y - m.y, o.x - m.x); };
     let d = Math.abs(dreh(r.h) - dreh(this.h)); d = Math.min(d, 2 * Math.PI - d);
@@ -542,7 +566,8 @@ class Erkenner {
     this.kandidat = roh; this.offen = true; this.nochmal = true;
     if (alt) this.klemmt = 0; // es bewegt sich noch
     return false;
-  }  pruefen(roh) {
+  }
+  pruefen(roh) {
     const min = this.flaeche * 0.0012;
     if (!this.ruhig(roh, min)) return;
     const neu = this.geradeziehen(roh);
@@ -602,7 +627,7 @@ class Erkenner {
   auswerten(v, min, hoechstens, erlaubt = .2) {
     const { funde, rest } = findeSpitzen(v, this.lage, DART * min, hoechstens);
     funde.forEach(d => { d.s = this.lage.scheibe(d.p.x, d.p.y); d.weg = this.verschwunden(v, d.stelle); });
-    const da = funde.filter(d => Math.hypot(d.s.x, d.s.y) <= 260), ganz = da.filter(d => d.kern >= DART * min && d.p.n > 5);
+    const da = funde.filter(d => Math.hypot(d.s.x, d.s.y) <= 260), gross = Math.max(...da.map(d => d.kern)), ganz = da.filter(d => d.kern >= Math.max(DART * min, .25 * gross) && d.p.n > 5);
     return { gut: ganz.length ? ganz : da.slice(0, 1), sauber: ganz.length > 0 && rest < erlaubt * v.kern };
   }
   // Ist hier ein Dart dazugekommen oder einer verschwunden, der schon im Vergleichsbild steckte?
