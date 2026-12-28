@@ -12,7 +12,7 @@ class Clip {
     setInterval(() => { this.wechseln(); this.wache(); }, 1000);
   }
   film() { const v = document.createElement('video'); v.muted = v.playsInline = v.autoplay = true; v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;bottom:0'; document.body.append(v); return v; }
-  get bereit() { return (!this.einfach || !!this.typ) && this.scheibe.videoWidth > 0; }
+  get bereit() { return (!this.einfach || !!this.typ) && (this.scheibe.videoWidth > 0 || !!(this.gast && this.gast())); }
   setzeScheibe(s) { this.pulsS.neu(); this.scheibe.srcObject = s; this.scheibe.play().catch(() => {}); }
   async michFilmen(an) {
     if (this.ichStrom) { this.ichStrom.getTracks().forEach(t => t.stop()); this.ichStrom = null; this.ich.srcObject = null; }
@@ -53,14 +53,14 @@ class Clip {
     this.g.drawImage(v, ax, ay, ab, ah, x, y, b, h);
   }
   malen() {
-    const g = this.g, m = this.mitte, zwei = this.ichStrom && this.ich.videoWidth && this.pulsI.still < 2.5; // steht die iPad-Kamera, lieber die Scheibe groß als ein schwarzes Bild
+    const gast = this.gast && this.gast(), v = gast || this.scheibe, g = this.g, m = gast ? null : this.mitte, zwei = this.ichStrom && this.ich.videoWidth && this.pulsI.still < 2.5; // steht die iPad-Kamera, lieber die Scheibe groß als ein schwarzes Bild
     g.fillStyle = '#242424'; g.fillRect(0, 0, 1280, 720);
-    if (!this.scheibe.videoWidth) { g.fillStyle = '#8d8d8d'; g.font = '64px Bebas'; g.textAlign = 'center'; g.fillText('KEIN BILD VOM HANDY', 640, 380); return; }
-    const k = m ? this.scheibe.videoWidth / m.b : 1;
+    if (!v.videoWidth) { g.fillStyle = '#8d8d8d'; g.font = '64px Bebas'; g.textAlign = 'center'; g.fillText('KEIN BILD VOM HANDY', 640, 380); return; }
+    const k = m ? v.videoWidth / m.b : 1;
     if (zwei) {
-      this.fuellen(this.scheibe, 0, 0, 640, 720, m && m.x * k, m && (m.y + m.r * .17) * k, m && m.r * 2.7 * k);
+      if (gast) this.fuellen(v, 6, 0, 628, 628); else this.fuellen(v, 0, 0, 640, 720, m && m.x * k, m && (m.y + m.r * .17) * k, m && m.r * 2.7 * k);
       this.fuellen(this.ich, 644, 0, 636, 720);
-    } else this.fuellen(this.scheibe, 0, 0, 1280, 720);
+    } else if (gast) this.fuellen(v, 326, 0, 628, 628); else this.fuellen(v, 0, 0, 1280, 720);
     const t = this.text();
     if (!t) return;
     g.fillStyle = '#bd302f'; g.fillRect(0, 628, 1280, 92); g.fillStyle = '#fff'; g.textBaseline = 'middle';
@@ -190,7 +190,7 @@ class Clip {
   // Für den Bericht
   get stand() {
     const o = this.auf, b = o && !o.einfach && o.schnitt.bild, s = this.tonSpur(this.ton);
-    return `Clip v18 ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'}, Clips ${this.fertige.length}, Pannen ${this.pannen}, Handybild ${this.pulsS.rate}/s neu ${this.hilfe.s}, iPad-Kamera ${this.ichStrom ? this.pulsI.rate + '/s' : 'aus'} neu ${this.hilfe.i} ${this.fehler}`;
+    return `Clip v19 ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'}, Clips ${this.fertige.length}, Pannen ${this.pannen}, Handybild ${this.pulsS.rate}/s neu ${this.hilfe.s}, iPad-Kamera ${this.ichStrom ? this.pulsI.rate + '/s' : 'aus'} neu ${this.hilfe.i} ${this.fehler}`;
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) clip.sichtbar = performance.now(); });

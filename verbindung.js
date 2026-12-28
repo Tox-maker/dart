@@ -19,9 +19,9 @@ class Netz {
     this.conn = this.ruf = null; this.setzen(false);
     const p = this.peer = this.ich === 'ipad' ? new Peer(VORSILBE + this.code) : new Peer();
     this.versuch = Date.now();
-    p.on('open', () => { if (this.peer === p && this.ich === 'handy') this.verbinden(p.connect(VORSILBE + this.code, { serialization: 'raw', reliable: true })); });
+    p.on('open', () => { if (this.peer === p && this.ich === 'handy') this.verbinden(p.connect(VORSILBE + this.code, { serialization: 'raw', reliable: true, metadata: this.marke })); });
     p.on('connection', c => this.verbinden(c));
-    p.on('call', r => { r.answer(); r.on('stream', s => { if (this.peer === p && this.beiBild) this.beiBild(s); }); });
+    p.on('call', r => { if (this.fremd && this.fremd(r.peer)) { r.close(); return; } r.answer(); r.on('stream', s => { if (this.peer === p && this.beiBild) this.beiBild(s); }); });
     // Fällt nur der Vermittler aus, läuft die bestehende Verbindung weiter.
     p.on('disconnected', () => { if (this.peer === p && !p.destroyed) setTimeout(() => { if (this.peer === p && p.disconnected && !p.destroyed) p.reconnect(); }, 1500); });
     p.on('error', e => { if (this.peer === p && !this.offen) this.spaeter(e.type); });
@@ -29,6 +29,7 @@ class Netz {
   spaeter() { clearTimeout(this.wecker); this.wecker = setTimeout(() => { if (!this.offen) this.neu(); }, 2500); }
   verbinden(c) {
     c.on('open', () => {
+      if (this.ablehnen && this.ablehnen(c)) { c.send('{"art":"voll"}'); setTimeout(() => c.close(), 1000); return; }
       if (this.conn && this.conn !== c) this.conn.close();
       this.conn = c; this.gehoert = Date.now(); this.setzen(true);
       for (const m of this.warte.splice(0)) c.send(m);

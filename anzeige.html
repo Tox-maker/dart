@@ -59,6 +59,10 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 #profil .karte{width:min(860px,94vw)}#profil .wer{display:flex;gap:22px;align-items:center}.karte #profilbild{flex:none;width:120px;height:120px;font-size:64px;border-radius:50%;padding:6px 0 0}#profilname{font-size:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}#profileingabe{font-size:48px;height:72px;padding:4px 14px 0;background:#ece7dd;border-radius:7px;min-width:0;width:100%;-webkit-user-select:text;user-select:text}
 #profil .reihe button{height:52px;padding:4px 20px 0}#profilweg.ernst{background:var(--rot);color:#fff}#profilfehler{color:var(--rot)}#profilfehler:empty{display:none}
 #profilwerte{display:grid;gap:18px}.werte h3{font-size:28px;font-weight:400;margin:0 0 8px;color:var(--rot)}.werte>div:nth-child(2){display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.werte>div:nth-child(2) div{background:#ece7dd;border-radius:6px;padding:10px 12px 7px}.werte b{font-weight:400;font-size:38px;display:block}.werte small{font-size:19px;opacity:.75}.werte .quote{margin-top:6px}@media(max-width:700px){.werte>div:nth-child(2){grid-template-columns:repeat(2,1fr)}}
+/* Online */
+#live{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;z-index:1;pointer-events:none}#feld.live #live{opacity:1}#livetext{position:absolute;z-index:2;left:10px;top:10px;background:var(--rot);color:#fff;font-size:20px;padding:6px 10px 3px;border-radius:5px}
+#online .karte{width:min(720px,94vw);gap:14px}#online .arten{justify-content:flex-start;margin:0;align-items:center}#online .arten button{height:50px;padding:4px 18px 0}#online .arten button[aria-pressed=true]{background:var(--rot);color:#fff}#online .arten span{padding-top:4px}#online .weit{margin-left:20px}#online input{height:60px;padding:4px 14px 0;background:#ece7dd;border-radius:7px;min-width:0;width:260px;font-size:32px;-webkit-user-select:text;user-select:text}#onlinecode{text-transform:uppercase}#onlinewahl{display:grid;gap:14px}#onlineraum{font-size:52px;letter-spacing:.06em}#onlinetext:empty{display:none}#online hr{width:100%;border:0;border-top:1px solid #d9d0bf;margin:2px 0}
+@media(max-height:500px),(max-width:600px){#clip canvas{display:none}#rechts .zwei{height:48px;font-size:20px}#weiter{font-size:28px}#livetext{font-size:14px}}
 /* Fenster */
 .decke{position:fixed;inset:0;background:rgba(0,0,0,.72);display:grid;place-items:center;z-index:5}.karte{background:#fff;color:var(--tinte);border-radius:7px;padding:26px;max-width:min(860px,94vw);max-height:94vh;overflow:auto;display:grid;gap:18px}
 .karte h2{font-size:44px;font-weight:400;margin:0}.karte p{font:18px/1.45 -apple-system,"Avenir Next","Segoe UI",sans-serif;margin:0;max-width:30em}
@@ -70,10 +74,11 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 @keyframes rein{from{transform:scale(2.6);opacity:0}}.neu{animation:rein .28s ease-out;transform-box:fill-box;transform-origin:center}@media(prefers-reduced-motion:reduce){.neu{animation:none}}
 </style></head><body>
 <main class="seite" id="menue"><div class="oben"><span class="punkt kam" role="button" tabindex="0">Handy verbinden</span><button id="neuladen" style="margin-left:auto;opacity:.6;height:40px;padding:0 10px">Neu laden</button></div><div id="kacheln">
-<button style="background:var(--rot);grid-row:1/8" data-art="501">X01<small>301, 501, 701</small></button>
+<button style="background:var(--rot);grid-row:1/6" data-art="501">X01<small>301, 501, 701</small></button>
 <button style="background:var(--orange);grid-row:1/5" data-art="uhr">Rund um die Uhr</button>
 <button style="background:#a2877c;grid-row:5/8" id="fortsetzen">Weiterspielen<small></small></button>
-<button style="background:#4d6673;grid-row:8/11" id="zuprofilen">Profile<small>Bilder und Statistik</small></button>
+<button style="background:#4d6673;grid-row:9/11" id="zuprofilen">Profile</button>
+<button style="background:#1d7f5c;grid-row:6/9" id="zuonline">Online spielen<small>Jeder an seiner Scheibe</small></button>
 <button style="background:var(--dunkel);grid-row:8/13" data-art="cricket">Cricket<small>20 bis 15 und Bull</small></button>
 <button style="background:#7d7d7d;grid-row:11/13" class="kam">Handy verbinden</button></div></main>
 
@@ -81,7 +86,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <div class="mitte" id="dabei"></div><div class="arten" id="arten"></div><div class="arten" id="laenge"></div><div class="liste" id="liste"></div><button id="los">Spiel starten</button></main>
 
 <main class="seite" id="spiel" hidden><header class="oben"><button class="klein" id="ende" aria-label="Zum Menü"><svg viewBox="0 0 20 20" width="22" fill="none" stroke="currentColor" stroke-width="3"><path d="M13 3L6 10l7 7"/></svg></button><button class="klein" id="ton" aria-label="Ansage"></button><span id="titel"></span><span class="marke" id="regel"></span><span id="stand"></span><span id="runde" style="font-size:20px;padding-top:4px;white-space:nowrap"></span><button class="punkt kam"></button><span id="pfeile" aria-hidden="true"></span></header>
-<section id="tafeln"></section><section id="unten"><div id="feld"></div>
+<section id="tafeln"></section><section id="unten"><div id="feld"><span id="livetext" hidden></span></div>
 <div id="mitte"><div id="tipp"></div><div id="darts"><button class="dart"></button><button class="dart"></button><button class="dart"></button></div></div>
 <div id="rechts"><button id="clip" disabled><canvas id="bild"></canvas><span>Clip sichern</span></button><div class="zwei"><button id="zurueck">Zurück</button><button id="daneben">Daneben</button></div><button id="weiter"></button></div></section></main>
 
@@ -94,10 +99,14 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander, mit Ton.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="ausrichten">Kamera neu ausrichten</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button><button id="bericht">Bericht für Claude</button></div></div></div>
 <div class="decke" id="ausfenster" hidden><div class="karte"><h2>Kamera ausrichten</h2><div id="ausbild"><canvas id="ausflaeche" width="1280" height="720"></canvas></div><span id="austext" role="status"></span><div class="reihe"><button class="haupt" id="auspasst">Punkte passen</button><button id="ausnochmal">Nochmal suchen</button><button id="aushand">Von Hand</button><button id="ausweg">Abbrechen</button></div></div></div>
 <div class="decke" id="korrektur" hidden><div class="karte"><span id="kfrage" style="font-size:36px"></span><div id="gross"></div><button data-zu style="color:var(--tinte)">Abbrechen</button></div></div>
+<div class="decke" id="online" hidden><div class="karte"><h2>Online spielen</h2><div id="onlinewahl"><input id="onlinename" maxlength="12" placeholder="Dein Name" aria-label="Dein Name" autocomplete="off"><div class="arten" id="onlineich"></div><hr>
+<div class="arten" id="onlineart"></div><div class="arten" id="onlinelaenge"></div><div class="reihe"><button class="haupt" id="onlineladen">Jemanden einladen</button></div><hr>
+<div class="reihe"><input id="onlinecode" maxlength="8" placeholder="Code" aria-label="Code vom Mitspieler" autocomplete="off" autocapitalize="characters"><button id="onlinemit">Mitspielen</button></div></div>
+<div id="onlinewarten" hidden><span id="onlineraum"></span></div><p id="onlinetext" role="status"></p><div class="reihe"><button class="haupt" id="onlineteilen" hidden>Link schicken</button><button id="onlinezu">Abbrechen</button></div></div></div>
 <div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2818"></script><script src="spiel.js?v=2819"></script><script src="profile.js?v=2819"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2818"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2819"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2821"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -118,7 +127,8 @@ const netz = new Netz('ipad', m => {
   if (m.art === 'mitte') clip.mitte = m;
   if (!spiel) return;
   if (m.art === 'dart') dart({ ...feld(m.x, m.y), x: m.x, y: m.y }, { kamera: m.nr, unsicher: m.unsicher });
-  if (m.art === 'geleert' && berechnen(spiel).zug.darts.length) weiter(false);
+  if (m.art === 'geleert') geuebt = false;
+  if (m.art === 'geleert' && amZug(berechnen(spiel)) && berechnen(spiel).zug.darts.length) weiter(false);
 }, an => { if (an) { netz.senden({ art: 'hallo' }); if (spiel) zeigen(); } kameraZeigen(); });
 const KT = { aufstellen: 'Kamera wird aufgestellt', einrichten: 'Punkte bestätigen', warten: 'Kamera prüft', bereit: 'Kamera bereit', dart: 'Kamera bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
 function kameraZeigen() {
@@ -250,7 +260,7 @@ function kopf(n, unter, hinter) { const b = mach('button', 'kopfbild'), i = mach
 function menue() { seite('menue'); const l = lesen('spiel2', null); $('fortsetzen').disabled = !l; $('fortsetzen').style.opacity = l ? 1 : .5; $('fortsetzen').lastChild.textContent = l ? titel(l) + ', ' + l.namen.join(' gegen ') : 'Noch kein Spiel'; }
 const titel = s => s.modus === 'uhr' ? 'Rund um die Uhr' : s.modus === 'cricket' ? 'Cricket' : '' + s.modus;
 alle('[data-art]').forEach(b => b.onclick = () => { art = b.dataset.art; wahl(); });
-$('zumenue').onclick = menue; $('ende').onclick = () => { clip.zug(null); spiel = null; menue(); };
+$('zumenue').onclick = menue; $('ende').onclick = () => { clip.zug(null); spiel = null; gegner.aus(); menue(); };
 function wahl() {
   seite('wahl'); merken('dart2', opt);
   const x = art === '501'; $('wahl').style.background = x ? '' : art === 'uhr' ? '#c98514' : 'var(--dunkel)';
@@ -274,9 +284,10 @@ function umschalten(n) { opt.dabei = opt.dabei.includes(n) ? opt.dabei.filter(x 
 $('los').onclick = () => { oeffnen({ modus: art === '501' ? opt.x01 : art, doppel: opt.doppel, legs: opt.legs[art], saetze: opt.saetze[art], id: Date.now(), namen: [...opt.dabei], ereignisse: [] }); sagen('Game on'); };
 $('fortsetzen').onclick = () => oeffnen(lesen('spiel2', null));
 function oeffnen(s) {
+  if (s.online) gegner.los(s.online.raum, s.online.host); else gegner.aus();
   spiel = s; auswahl = -1; seite('spiel'); wachHalten(); $('titel').textContent = titel(s);
   $('regel').hidden = typeof s.modus !== 'number'; $('regel').textContent = s.doppel ? 'Doppel aus' : 'Beliebig aus';
-  $('feld').replaceChildren(s.modus === 'cricket' ? mach('table') : scheibe.svg);
+  $('feld').replaceChildren(s.modus === 'cricket' ? mach('table') : scheibe.svg, live, $('livetext'));
   netz.senden({ art: 'neu' }); netz.senden({ art: 'hallo' }); zeigen();
 }
 $('ton').onclick = () => { opt.ton = !opt.ton; merken('dart2', opt); if (!opt.ton) speechSynthesis.cancel(); zeigen(); };
@@ -285,42 +296,50 @@ $('ton').onclick = () => { opt.ton = !opt.ton; merken('dart2', opt); if (!opt.to
 const dartName = f => f.name === '0' ? 'Aus' : f.name;
 function wert(s, x) { return !s.uhr ? x.rest : x.rest >= RUNDE_ZIELE.length ? '✓' : RUNDE_ZIELE[x.rest] === 25 ? 'Bull' : RUNDE_ZIELE[x.rest]; }
 function dart(f, mehr = {}) {
-  const vorher = berechnen(spiel);
+  const vorher = berechnen(spiel); if (!amZug(vorher)) { if (mehr.kamera) geuebt = true; return; }
   if (auswahl >= 0 && vorher.zug.darts[auswahl] && !mehr.kamera) { // Korrektur
     const e = spiel.ereignisse[vorher.zug.darts[auswahl].nr];
     e.feld = f; e.unsicher = false;
   } else {
     if (vorher.zug.fertig) return;
     neuNr = spiel.ereignisse.length;
-    spiel.ereignisse.push({ art: 'dart', feld: f, ...mehr });
+    spiel.ereignisse.push({ art: 'dart', feld: f, ...mehr, von: seiteVon() });
   }
   if (!mehr.kamera) { auswahl = -1; $('korrektur').hidden = true; }
+  geaendert(); dartAnsagen(vorher, f); zeigen();
+  const s = berechnen(spiel), z = s.zug;
+  if (s.uhr && (z.spielsieg || (z.sieg && s.legZiel === Infinity))) setTimeout(() => { if (spiel && berechnen(spiel).zug.sieg) statistik(); }, 1800);
+}
+function dartAnsagen(vorher, f) {
   const s = berechnen(spiel), sp = s.spieler[s.dran], z = s.zug;
   if (z.bust) sagen('Überworfen');
   else if (z.sieg) sagen('Game shot! ' + sp.name + ' ' + gewinn(s));
   else if (s.uhr) { if (f.zahl === RUNDE_ZIELE[vorher.spieler[vorher.dran].rest]) sagen('Treffer'); }
   else if (z.fertig) sagen(z.summe === 180 && !s.cricket ? 'Einhundertachtzig!' : z.summe ? '' + z.summe : s.cricket ? '' : 'Keine Punkte');
-  zeigen();
-  if (s.uhr && (z.spielsieg || (z.sieg && s.legZiel === Infinity))) setTimeout(() => { if (spiel && berechnen(spiel).zug.sieg) statistik(); }, 1800);
 }
 const gewinn = s => s.zug.spielsieg ? 'gewinnt das Spiel' : s.zug.satzsieg && s.satzZiel > 1 ? 'gewinnt den Satz' : 'gewinnt das Leg';
 function weiter(vonHand) {
   if (berechnen(spiel).zug.spielsieg) { // Spiel ist vorbei: erst auf Knopfdruck gibt es eine Revanche
-    if (vonHand) { oeffnen({ ...spiel, id: Date.now(), namen: [...spiel.namen.slice(1), spiel.namen[0]], ereignisse: [] }); sagen('Game on'); }
+    if (vonHand) { oeffnen({ ...spiel, id: Date.now(), namen: [...spiel.namen.slice(1), spiel.namen[0]], ereignisse: [] }); geaendert(); sagen('Game on'); }
     return;
   }
-  spiel.ereignisse.push({ art: 'weiter' }); auswahl = -1; $('korrektur').hidden = true;
+  if (!amZug(berechnen(spiel))) return;
+  spiel.ereignisse.push({ art: 'weiter', von: seiteVon() }); geaendert(); auswahl = -1; $('korrektur').hidden = true;
   if (vonHand) netz.senden({ art: 'neu' });
+  weiterAnsagen(); zeigen();
+}
+function weiterAnsagen() {
   const s = berechnen(spiel), sp = s.spieler[s.dran];
   if (!s.uhr && !s.cricket && ausmachen(sp.rest, 3, spiel.doppel)) sagen(sp.name + ', du brauchst ' + sp.rest);
-  zeigen();
+  else if (spiel.online && amZug(s)) sagen('Du bist dran');
 }
 $('weiter').onclick = () => weiter(true);
 $('daneben').onclick = () => { auswahl = -1; dart({ ...feld(0, -200) }); };
-$('zurueck').onclick = () => { spiel.ereignisse.pop(); auswahl = -1; zeigen(); };
+$('zurueck').onclick = () => { if (!zurueckGeht()) return; spiel.ereignisse.pop(); auswahl = -1; geaendert(); zeigen(); };
+const zurueckGeht = () => { const l = spiel.ereignisse[spiel.ereignisse.length - 1]; return !!l && (!spiel.online || l.von === seiteVon()); };
 // Dart antippen: richtige Stelle auf der großen Scheibe wählen. Leeres Feld: Dart von Hand eintragen.
 alle('.dart').forEach((b, i) => b.onclick = () => {
-  const z = berechnen(spiel).zug; if (!z.darts[i] && z.fertig) return;
+  const st = berechnen(spiel), z = st.zug; if (!amZug(st) || (!z.darts[i] && z.fertig)) return;
   auswahl = z.darts[i] ? i : -1; $('kfrage').textContent = z.darts[i] ? 'Wo steckt Dart ' + (i + 1) + ' wirklich?' : 'Wo steckt der Dart?'; $('korrektur').hidden = false;
 });
 
@@ -398,7 +417,9 @@ function zeigen() {
     t.append(o, mach('div', 'p', wert(s, x)), n, l); t.onclick = statistik; return t;
   }));
   const weg = !s.uhr && !s.cricket && !z.fertig ? ausmachen(sp.rest, 3 - z.darts.length, spiel.doppel) : null, w = $('tipp'); w.replaceChildren();
-  if (z.sieg) w.textContent = sp.name + ' ' + gewinn(s) + '!';
+  const ich = amZug(s);
+  if (spiel.online && !gegner.offen && !ich) w.textContent = sp.name + ' ist gerade nicht verbunden';
+  else if (z.sieg) w.textContent = sp.name + ' ' + gewinn(s) + '!';
   else if (z.bust) w.textContent = 'Überworfen. Darts ziehen';
   else if (weg) weg.forEach(t => w.append(mach('b', '', t)));
   else if (z.fertig) w.textContent = (s.uhr ? '' : z.summe + ' Punkte. ') + 'Darts ziehen';
@@ -417,8 +438,11 @@ function zeigen() {
   scheibe.zeige(s.uhr && !z.fertig ? RUNDE_ZIELE[sp.rest] : 0);
   punkteZeigen(scheibe.marken, z.darts); punkteZeigen(gross.marken, z.darts); neuNr = -1;
   $('weiter').replaceChildren(...z.spielsieg ? ['Nochmal', mach('small', '', 'Neues Spiel')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);
-  $('zurueck').style.opacity = spiel.ereignisse.length ? 1 : .45;
+  $('zurueck').style.opacity = zurueckGeht() ? 1 : .45; $('daneben').style.opacity = ich ? 1 : .45; $('weiter').style.opacity = ich || z.spielsieg ? 1 : .55;
+  if (!ich && !z.spielsieg) $('weiter').replaceChildren(sp.name, mach('small', '', 'ist dran'));
+  liveZeigen();
   netz.senden({ art: 'stand', text: sp.name + ': ' + wert(s, sp) });
 }
-profileStarten(); menue(); kameraZeigen();
+</script><script src="gegner.js?v=2821"></script><script>
+profileStarten(); menue(); kameraZeigen(); linkPruefen();
 </script></body></html>

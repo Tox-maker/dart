@@ -12,7 +12,7 @@ function archivieren(sp) {
   const s = z.fertig ? berechnen({ ...sp, ereignisse: [...sp.ereignisse, { art: 'weiter' }] }) : jetzt;
   const e = { m: sp.modus, ende: z.spielsieg ? 1 : 0, zahl: sp.namen.length, s: s.spieler.map((x, i) => {
     const eigene = s.verlauf.filter(v => v.sieger === i).map(v => v.werte[i].darts);
-    return { n: x.name, p: x.punkte, d: x.darts, t: x.treffer, l: eigene.length, w: z.spielsieg && jetzt.dran === i ? 1 : 0, a: x.hoch, b: x.beste, f: x.finish, k: eigene.length ? Math.min(...eigene) : 0, q: uhr ? x.quote.map(q => [q.wurf, q.treffer]) : undefined };
+    return { n: !sp.online ? x.name : x.name === sp.online.ich ? sp.online.profil : null, p: x.punkte, d: x.darts, t: x.treffer, l: eigene.length, w: z.spielsieg && jetzt.dran === i ? 1 : 0, a: x.hoch, b: x.beste, f: x.finish, k: eigene.length ? Math.min(...eigene) : 0, q: uhr ? x.quote.map(q => [q.wurf, q.treffer]) : undefined };
   }).filter(x => opt.spieler.includes(x.n)) };
   try { localStorage.setItem(k, JSON.stringify(e)); } catch (f) { console.warn(f); }
 }
@@ -38,7 +38,7 @@ function umbenennen(alt, neu) {
   for (const [k, e] of archiv()) if (e.s.some(x => x.n === alt)) { e.s.forEach(x => { if (x.n === alt) x.n = neu; }); merken(k, e); }
   opt.spieler = t(opt.spieler); opt.dabei = t(opt.dabei); merken('dart2', opt);
   if (bilder[alt]) { bilder[neu] = bilder[alt]; delete bilder[alt]; merken('bilder', bilder); }
-  const l = lesen('spiel2', null); if (l) { l.namen = t(l.namen); merken('spiel2', l); }
+  const l = lesen('spiel2', null); if (l) { if (l.online) { if (l.online.profil === alt) l.online.profil = neu; } else l.namen = t(l.namen); merken('spiel2', l); }
   return '';
 }
 function loeschen(name) {
