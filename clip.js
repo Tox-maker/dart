@@ -4,26 +4,78 @@ const VOR = 4, NACH = 1.5; // Sekunden vor dem ersten und nach dem letzten gezä
 class Clip {
   constructor(flaeche, text) {
     this.c = flaeche; this.c.width = 1280; this.c.height = 720; this.g = flaeche.getContext('2d'); this.text = text;
-    this.scheibe = this.film(); this.ich = this.film(); this.ichStrom = null; this.mitte = null; this.auf = null; this.einfach = false; this.fehler = ''; this.laufend = null; this.fertige = []; this.typ = '';
+    this.scheibe = this.film(); this.ich = this.film(); this.ichStrom = null; this.will = { kamera: false, mikro: false }; this.klang = null; this.pegel = 0; this.laut = 0; this.mitFilter = false; this.tonFehl = 0; this.mitte = null; this.auf = null; this.einfach = false; this.fehler = ''; this.laufend = null; this.fertige = []; this.typ = '';
     if (window.MediaRecorder) this.typ = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
     this.einfach = !window.VideoEncoder; this.ton = null; this.pannen = 0;
     let n = 0; const bild = t => { requestAnimationFrame(bild); if (t - n < 30) return; n = t; this.malen(); this.kodieren(); }; requestAnimationFrame(bild);
     this.pulsS = new Puls(this.scheibe); this.pulsI = new Puls(this.ich); this.hilfe = { s: 0, i: 0, sw: 0, iw: 0 }; this.beiStillstand = null;
-    setInterval(() => { this.wechseln(); this.wache(); }, 1000);
+    setInterval(() => { this.wechseln(); this.wache(); this.mikroWache(); }, 1000); setInterval(() => this.messen(), 100);
+    document.addEventListener('pointerdown', () => { if (this.will.mikro && this.klang && this.klang.x.state !== 'running') this.klang.x.resume().catch(() => {}); });
   }
   film() { const v = document.createElement('video'); v.muted = v.playsInline = v.autoplay = true; v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;bottom:0'; document.body.append(v); return v; }
   get bereit() { return (!this.einfach || !!this.typ) && (this.scheibe.videoWidth > 0 || !!(this.gast && this.gast())); }
   setzeScheibe(s) { this.pulsS.neu(); this.scheibe.srcObject = s; this.scheibe.play().catch(() => {}); }
-  async michFilmen(an) {
-    if (this.ichStrom) { this.ichStrom.getTracks().forEach(t => t.stop()); this.ichStrom = null; this.ich.srcObject = null; }
-    if (an) {
-      this.ichStrom = await this.holeMich();
-      this.pulsI.neu(); this.ich.srcObject = this.ichStrom; this.ich.play().catch(() => {});
+  // Kamera und Mikrofon vom iPad, beides einzeln schaltbar. Immer in einer Anfrage: Zwei getrennte schalten sich auf iOS gegenseitig stumm.
+  async quelle(will) {
+    const alt = this.ichStrom, vorher = this.will; this.will = will; this.klangStart();
+    try {
+      if (alt) alt.getTracks().forEach(t => t.stop());
+      this.ichStrom = null; this.ich.srcObject = null;
+      if (will.kamera || will.mikro) {
+        const s = await this.holeMich(); if (this.will !== will) { s.getTracks().forEach(t => t.stop()); return; }
+        this.einhaengen(s);
+      } else this.klangQuelle(null);
+    } catch (e) {
+      if (this.will === will) { this.will = { kamera: false, mikro: false }; this.klangQuelle(null); if (vorher.kamera || vorher.mikro) { this.will = vorher; try { this.einhaengen(await this.holeMich()); } catch (f) { this.will = { kamera: false, mikro: false }; } } }
+      throw e;
     }
-    this.verwerfen();
   }
-  // Ohne die Telefon-Filter: Sonst schneidet iOS alles weg, was keine Stimme ist, auch die Darts.
-  holeMich() { return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  einhaengen(s) {
+    this.ichStrom = s; this.pulsI.neu(); this.klangQuelle(s);
+    if (s.getVideoTracks().length) { this.ich.srcObject = s; this.ich.play().catch(() => {}); }
+  }
+  // Ohne die Telefon-Filter: Sonst schneidet iOS alles weg, was keine Stimme ist, auch die Darts. Bleibt es damit stumm, geht es mit Filter weiter.
+  holeMich() {
+    const w = this.will, f = !!this.mitFilter;
+    return navigator.mediaDevices.getUserMedia({ video: w.kamera ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } : false, audio: w.mikro ? { echoCancellation: f, noiseSuppression: f, autoGainControl: f } : false });
+  }
+  // Das Mikrofon läuft durch einen eigenen Mischer: lauter, gleichmäßig, und die Tonaufnahme reißt nicht ab, wenn iOS das Mikrofon kurz wegnimmt.
+  klangStart() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = this.will.mikro ? 'play-and-record' : 'auto';
+    } catch (e) {}
+    if (!this.will.mikro) return;
+    try {
+      if (!this.klang) {
+        const x = new (window.AudioContext || window.webkitAudioContext)(), laut = x.createGain(), grenze = x.createDynamicsCompressor(), messer = x.createAnalyser(), ziel = x.createMediaStreamDestination();
+        grenze.threshold.value = -18; grenze.ratio.value = 12; grenze.attack.value = .003; grenze.release.value = .2; messer.fftSize = 2048;
+        messer.connect(laut); laut.connect(grenze); grenze.connect(ziel); this.klang = { x, laut, messer, ziel, quelle: null, puffer: new Float32Array(2048) };
+      }
+      if (this.klang.x.state !== 'running') this.klang.x.resume().catch(() => {});
+    } catch (e) { this.fehler = 'Klang: ' + e.message; }
+  }
+  klangQuelle(s) {
+    const k = this.klang; this.laut = performance.now(); this.pegel = 0;
+    if (!k || !k.x) return; if (k.quelle) { k.quelle.disconnect(); k.quelle = null; }
+    if (s && s.getAudioTracks().length) { k.laut.gain.value = this.mitFilter ? 1.5 : 4; k.quelle = k.x.createMediaStreamSource(new MediaStream(s.getAudioTracks())); k.quelle.connect(k.messer); }
+    if (this.ton && !this.ton.mischer) this.tonWeg();
+  }
+  // Wie laut ist es gerade (0 bis 1)? Ein echtes Mikrofon rauscht immer, glatte Null heißt: iOS liefert nichts.
+  messen() {
+    const k = this.klang; if (!k || !k.quelle || k.x.state !== 'running') { this.pegel = 0; return; }
+    k.messer.getFloatTimeDomainData(k.puffer); let m = 0; for (const x of k.puffer) m = Math.max(m, Math.abs(x));
+    if (m > 2e-5) this.laut = performance.now();
+    this.pegel = Math.max(m, this.pegel * .8);
+  }
+  get mikroStumm() { return this.will.mikro && performance.now() - this.laut > 2500; }
+  async mikroWache() {
+    const spur = this.ichStrom && this.ichStrom.getAudioTracks()[0], jetzt = performance.now(); if (!this.will.mikro || !this.ichStrom || document.hidden) return;
+    if (this.klang && this.klang.x.state !== 'running') { this.klang.x.resume().catch(() => {}); if (spur && spur.readyState === 'live') { this.laut = Math.max(this.laut, jetzt - 3000); return; } }
+    if (!(jetzt - this.laut > 4000 || !spur || spur.readyState !== 'live') || jetzt - (this.mikroNeu || 0) < 8000) return;
+    this.mikroNeu = jetzt; this.hilfe.m = (this.hilfe.m || 0) + 1; if (spur && spur.readyState === 'live') this.mitFilter = !this.mitFilter; // andere Betriebsart versuchen
+    const alt = this.ichStrom, will = this.will; alt.getTracks().forEach(t => t.stop());
+    try { const s = await this.holeMich(); if (this.will !== will || this.ichStrom !== alt) { s.getTracks().forEach(t => t.stop()); return; } this.einhaengen(s); } catch (e) { this.fehler = 'Mikrofon: ' + e.name; }
+  }
   // Bleibt ein Bild stehen, Stufe für Stufe wieder anstoßen: abspielen, neu einhängen, Quelle neu holen.
   async wache() {
     if (document.hidden) { this.pulsS.neu(); this.pulsI.neu(); return; }
@@ -42,7 +94,7 @@ class Clip {
       try {
         alt.getTracks().forEach(t => t.stop()); const s = await this.holeMich();
         if (this.ichStrom !== alt) { s.getTracks().forEach(t => t.stop()); return; } // inzwischen ausgeschaltet
-        this.ichStrom = s; this.pulsI.neu(); this.ich.srcObject = s; this.ich.play().catch(() => {}); this.tonWeg();
+        this.einhaengen(s);
       } catch (e) { this.fehler = 'iPad-Kamera: ' + e.name; }
     }
   }  // Ausschnitt füllt das Ziel, mittig um (mx, my)
@@ -99,9 +151,9 @@ class Clip {
   }
   // Ton als eigene Aufnahme. Klappt er nicht, gibt es den Clip eben ohne Ton.
   tonNeu() {
-    const typ = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)), spur = this.ichStrom && this.ichStrom.getAudioTracks()[0];
-    if (!typ || !spur || spur.readyState !== 'live') return;
-    const o = { schnitt: new Schnitt(90), seit: performance.now(), letztes: performance.now(), abstand: [], kette: Promise.resolve() }; this.ton = o;
+    const typ = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)), mischer = !!this.klang && this.klang.x.state === 'running' && this.tonFehl < 2, spur = mischer ? this.klang.ziel.stream.getAudioTracks()[0] : this.ichStrom && this.ichStrom.getAudioTracks()[0];
+    if (!this.will.mikro || !typ || !spur || spur.readyState !== 'live') return;
+    const o = { mischer, schnitt: new Schnitt(90), seit: performance.now(), letztes: performance.now(), abstand: [], kette: Promise.resolve() }; this.ton = o;
     try {
       o.r = new MediaRecorder(new MediaStream([spur]), { mimeType: typ });
       o.r.ondataavailable = e => {
@@ -141,8 +193,10 @@ class Clip {
     else if (o && !document.hidden && jetzt - Math.max(o.seit, o.letztes, this.sichtbar || 0) > 5000) this.panne(o, 'keine Bilder mehr');
     if (!this.auf) { if (this.einfach) try { this.auf = this.neuEinfach(); } catch (e) { this.fehler = e.message; } else this.neu(); }
     if (this.einfach) return;
-    if (this.ton && (!this.ichStrom || !this.ton.r || this.ton.r.state !== 'recording' || jetzt - this.ton.letztes > 6000)) this.tonWeg();
-    if (!this.ton && this.ichStrom) this.tonNeu();
+    if (this.ton && this.ton.mischer && jetzt - this.ton.seit > 6000 && !this.tonSpur(this.ton)) { this.tonFehl++; this.tonWeg(); }
+    if (this.ton && !this.ton.mischer && this.klang && this.klang.x.state === 'running' && this.tonFehl < 2) this.tonWeg();
+    if (this.ton && (!this.will.mikro || !this.ton.r || this.ton.r.state !== 'recording' || jetzt - this.ton.letztes > 6000)) this.tonWeg();
+    if (!this.ton && this.will.mikro) this.tonNeu();
   }
   stopp() { const o = this.auf; this.auf = null; if (!o || !o.einfach) return Promise.resolve(null); return new Promise(f => { const weg = () => { o.bild.forEach(t => t.stop()); f(o); }; o.r.onstop = weg; try { o.r.stop(); } catch (e) { weg(); } }); }
   // Stand vom Spielzug: { id, titel, darts: Anzahl, fertig, neu: gerade kam ein Dart dazu }. null: Spiel verlassen.
@@ -163,14 +217,14 @@ class Clip {
   abschliessen(bis) {
     const l = this.laufend; if (!l) return; this.laufend = null; clearTimeout(l.uhr);
     const c = { id: l.id, titel: l.titel, datei: null }; this.letztes = bis;
-    c.bereit = this.ausschnitt(l.von, bis).then(b => {
+    c.bereit = this.ausschnitt(l.von, bis, c).then(b => {
       if (!b || !b.size) return;
       const typ = b.type;
       c.datei = new File([b], 'Dart ' + new Date().toLocaleString('de-DE').replace(/[.:,]+/g, '-') + (typ === 'video/mp4' ? '.mp4' : '.webm'), { type: typ });
     }).catch(e => { this.fehler = 'Clip: ' + e.message; });
     this.fertige.unshift(c); this.fertige.length = Math.min(3, this.fertige.length);
   }
-  async ausschnitt(von, bis) {
+  async ausschnitt(von, bis, c = {}) {
     const o = this.auf; if (!o) return null;
     if (o.einfach) { const x = await this.stopp(); this.wechseln(); return new Blob(x.teile, { type: this.typ.split(';')[0] }); }
     for (let i = 0; i < 20 && o.schnitt.ende < bis; i++) await new Promise(f => setTimeout(f, 100));
@@ -180,6 +234,7 @@ class Clip {
       ton = this.tonSpur(t); ton.versatz = this.versatz(t);
       if (ton.ende / ton.takt + ton.versatz < von + 1) ton = null;
     }
+    c.ton = !!ton;
     const b = o.schnitt.schneiden(von, bis, ton); if (!b) this.fehler = 'Clip leer: ' + von.toFixed(1) + '-' + bis.toFixed(1) + ' von ' + o.schnitt.anfang.toFixed(1) + '-' + o.schnitt.ende.toFixed(1); return b;
   }
   verwerfen() { if (this.laufend) { clearTimeout(this.laufend.uhr); this.laufend = null; } this.stopp(); this.tonWeg(); this.wechseln(); }  // Die letzten 3 Spielzüge, neuester zuerst. Ist einer gerade zu Ende, kurz auf den Nachlauf warten.
@@ -190,7 +245,7 @@ class Clip {
   // Für den Bericht
   get stand() {
     const o = this.auf, b = o && !o.einfach && o.schnitt.bild, s = this.tonSpur(this.ton);
-    return `Clip v19 ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'}, Clips ${this.fertige.length}, Pannen ${this.pannen}, Handybild ${this.pulsS.rate}/s neu ${this.hilfe.s}, iPad-Kamera ${this.ichStrom ? this.pulsI.rate + '/s' : 'aus'} neu ${this.hilfe.i} ${this.fehler}`;
+    return `Clip v20 ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'} Mikro ${this.will.mikro ? (this.klang ? this.klang.x.state : 'ohne Mischer') + ' ' + this.pegel.toFixed(4) + (this.mitFilter ? ' Filter' : '') + ' neu ' + (this.hilfe.m || 0) : 'aus'}, Clips ${this.fertige.length}, Pannen ${this.pannen}, Handybild ${this.pulsS.rate}/s neu ${this.hilfe.s}, iPad-Kamera ${this.will.kamera ? this.pulsI.rate + '/s' : 'aus'} neu ${this.hilfe.i} ${this.fehler}`;
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) clip.sichtbar = performance.now(); });

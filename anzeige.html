@@ -36,7 +36,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #2f7fd6;outline-offse
 #darts{flex:1;display:grid;grid-template-columns:repeat(3,1fr);min-height:0}
 .dart{color:var(--tinte);font-size:min(13vh,8.6vw);background:var(--creme);border-top:1px solid #b9ab8e;border-right:1px solid #b9ab8e;position:relative}.dart:nth-child(2){background:var(--sand)}.dart:nth-child(3){background:var(--gold)}
 .dart.leer{color:rgba(58,58,58,.22)}.dart.aus{font-size:min(7vh,4.6vw)}.dart small{position:absolute;left:0;right:0;bottom:10px;font-size:20px;color:var(--rot)}
-#rechts{display:grid;grid-template-rows:auto auto 1fr;min-height:0}
+#mikro{position:relative;height:40px;background:#2c2c2c;color:#fff;font-size:22px;overflow:hidden}#mikro.aus,#mikro.stumm{background:var(--rot)}#mikro i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--gruen)}#mikro span{position:relative;display:block;padding-top:3px}#rechts{display:grid;grid-template-rows:auto auto auto 1fr;min-height:0}
 #clip{background:var(--schwarz);color:#fff;padding:8px 8px 6px;font-size:28px}#clip canvas{display:block;width:100%;aspect-ratio:16/9;margin-bottom:9px;background:#242424}#clip::first-line{color:#fff}
 #clip:disabled{color:#8d8d8d}#rechts .zwei{display:grid;grid-template-columns:1fr 1fr;height:min(9vh,72px)}#rechts .zwei button{background:var(--creme);color:var(--tinte);border-left:1px solid #b9ab8e}
 #weiter{background:var(--orange);color:var(--tinte);font-size:min(6.4vh,5vw);line-height:.92}#weiter small{display:block;font-size:.68em}
@@ -88,7 +88,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <main class="seite" id="spiel" hidden><header class="oben"><button class="klein" id="ende" aria-label="Zum Menü"><svg viewBox="0 0 20 20" width="22" fill="none" stroke="currentColor" stroke-width="3"><path d="M13 3L6 10l7 7"/></svg></button><button class="klein" id="ton" aria-label="Ansage"></button><span id="titel"></span><span class="marke" id="regel"></span><span id="stand"></span><span id="runde" style="font-size:20px;padding-top:4px;white-space:nowrap"></span><button class="punkt kam"></button><span id="pfeile" aria-hidden="true"></span></header>
 <section id="tafeln"></section><section id="unten"><div id="feld"><span id="livetext" hidden></span></div>
 <div id="mitte"><div id="tipp"></div><div id="darts"><button class="dart"></button><button class="dart"></button><button class="dart"></button></div></div>
-<div id="rechts"><button id="clip" disabled><canvas id="bild"></canvas><span>Clip sichern</span></button><div class="zwei"><button id="zurueck">Zurück</button><button id="daneben">Daneben</button></div><button id="weiter"></button></div></section></main>
+<div id="rechts"><button id="clip" disabled><canvas id="bild"></canvas><span>Clip sichern</span></button><button id="mikro" class="aus" aria-label="Ton aufnehmen"><i id="mikropegel"></i><span id="mikrotext">Ton aus</span></button><div class="zwei"><button id="zurueck">Zurück</button><button id="daneben">Daneben</button></div><button id="weiter"></button></div></section></main>
 
 <main class="seite" id="profile" hidden><div class="oben"><button class="klein" style="background:none" id="profilezu" aria-label="Zurück"><svg viewBox="0 0 20 20" width="24" fill="none" stroke="currentColor" stroke-width="3"><path d="M13 3L6 10l7 7"/></svg></button><span style="margin:auto;padding-right:44px;font-size:32px">Profile</span></div><div id="profilliste"></div>
 <p id="apptipp">Leg die Seite zuerst als App auf den Homescreen: in Safari auf Teilen, dann „Zum Home-Bildschirm“. Die App hat einen eigenen Speicher, Profile aus Safari wandern nicht mit.</p></main>
@@ -96,7 +96,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <div class="reihe"><button id="profilum">Umbenennen</button><button id="bildneu">Bild wählen</button><button id="bildweg">Bild weg</button><button id="profilweg">Löschen</button><button class="haupt" id="profilzu">Fertig</button></div><div id="profilwerte"></div><input type="file" id="bilddatei" accept="image/*" hidden></div></div>
 <div id="hilfe" hidden role="status"><span></span><span></span></div>
 <div class="decke" id="verbinden" hidden><div class="karte"><h2>Handy verbinden</h2><div style="display:flex;gap:28px;align-items:center"><div id="qr" style="flex:none"></div><div style="display:grid;gap:14px"><p>Öffne auf dem Handy die normale Kamera-App, halte sie auf dieses Bild und tipp auf den Link. Das Handy merkt sich das iPad fürs nächste Mal.</p><span id="codetext"></span><span class="punkt" id="lage" style="padding:0"></span></div></div>
-<p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander, mit Ton.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="ausrichten">Kamera neu ausrichten</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button><button id="bericht">Bericht für Claude</button></div></div></div>
+<p id="michtext">Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander.</p><div class="reihe"><button class="haupt" data-zu>Fertig</button><button id="ausrichten">Kamera neu ausrichten</button><button id="mich">Mich mitfilmen</button><button id="istleer" hidden>Scheibe ist leer</button><button id="bericht">Bericht für Claude</button></div></div></div>
 <div class="decke" id="ausfenster" hidden><div class="karte"><h2>Kamera ausrichten</h2><div id="ausbild"><canvas id="ausflaeche" width="1280" height="720"></canvas></div><span id="austext" role="status"></span><div class="reihe"><button class="haupt" id="auspasst">Punkte passen</button><button id="ausnochmal">Nochmal suchen</button><button id="aushand">Von Hand</button><button id="ausweg">Abbrechen</button></div></div></div>
 <div class="decke" id="korrektur" hidden><div class="karte"><span id="kfrage" style="font-size:36px"></span><div id="gross"></div><button data-zu style="color:var(--tinte)">Abbrechen</button></div></div>
 <div class="decke" id="online" hidden><div class="karte"><h2>Online spielen</h2><div id="onlinewahl"><input id="onlinename" maxlength="12" placeholder="Dein Name" aria-label="Dein Name" autocomplete="off"><div class="arten" id="onlineich"></div><hr>
@@ -106,7 +106,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2819"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2821"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2814"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2819"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2822"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -220,11 +220,23 @@ const clip = new Clip($('bild'), () => {
 });
 netz.beiBild = s => { clip.setzeScheibe(s); }; clip.beiStillstand = () => netz.senden({ art: 'bild' });
 netz.start(code); setInterval(kameraZeigen, 2000);
-$('mich').onclick = async () => {
-  try { await clip.michFilmen(!clip.ichStrom); $('michtext').textContent = clip.ichStrom ? 'Läuft. Das kleine Bild im Spiel zeigt, was im Clip landet.' : 'Die iPad-Kamera ist aus.'; }
-  catch (e) { $('michtext').textContent = e.name === 'NotAllowedError' ? 'Safari hat die Kamera nicht freigegeben. Erlaube sie in den Website-Einstellungen.' : 'Die iPad-Kamera startet nicht: ' + e.message; }
-  $('mich').textContent = clip.ichStrom ? 'Nicht mehr mitfilmen' : 'Mich mitfilmen';
-};
+// Kamera und Mikrofon merkt sich die App fürs nächste Mal
+async function aufnahme(will) {
+  let text = '';
+  try { await clip.quelle(will); }
+  catch (e) { text = e.name === 'NotAllowedError' ? 'Safari hat Kamera oder Mikrofon nicht freigegeben. Erlaube es in den Einstellungen für diese Seite.' : 'Aufnahme startet nicht: ' + e.message; }
+  if (!text) { opt.aufnahme = { ...clip.will }; merken('dart2', opt); } aufnahmeZeigen(); $('michtext').textContent = text || (clip.will.kamera ? 'Läuft. Das kleine Bild im Spiel zeigt, was im Clip landet.' : 'Mit der iPad-Kamera siehst du im Clip die Scheibe und dich nebeneinander.'); return !text;
+}
+function aufnahmeZeigen() { $('mich').textContent = clip.will.kamera ? 'Nicht mehr mitfilmen' : 'Mich mitfilmen'; }
+$('mich').onclick = () => aufnahme(clip.will.kamera ? { kamera: false, mikro: clip.will.mikro } : { kamera: true, mikro: true });
+$('mikro').onclick = async () => { $('mikrotext').textContent = 'Moment ...'; if (!await aufnahme({ kamera: clip.will.kamera, mikro: !clip.will.mikro })) { $('mikrotext').textContent = 'Nicht erlaubt'; mikroPause = performance.now() + 4000; } };
+let mikroPause = 0;
+setInterval(() => {
+  if ($('spiel').hidden || performance.now() < mikroPause) return;
+  const an = clip.will.mikro, stumm = clip.mikroStumm; $('mikro').className = !an ? 'aus' : stumm ? 'stumm' : '';
+  $('mikrotext').textContent = !an ? 'Ton aus' : stumm ? 'Mikro hört nichts' : 'Ton an';
+  $('mikropegel').style.width = !an || stumm ? 0 : Math.min(100, Math.max(3, 100 + 28 * Math.log10(Math.max(1e-5, clip.pegel)))) + '%';
+}, 150);
 let fertigerClip = null;
 $('clip').onclick = async () => {
   const knopf = $('clip').lastElementChild; knopf.textContent = 'Moment ...';
@@ -232,7 +244,7 @@ $('clip').onclick = async () => {
   const zeige = k => {
     fertigerClip = k; URL.revokeObjectURL($('clipfilm').src); $('clipfilm').src = URL.createObjectURL(k.datei);
     [...$('clipliste').children].forEach((b, i) => b.setAttribute('aria-pressed', liste[i] === k));
-    $('cliptext').textContent = 'Tipp auf „In Galerie sichern“ und dann auf „Video sichern“. Clips, die du nicht sicherst, verschwinden von selbst.';
+    $('cliptext').textContent = 'Tipp auf „In Galerie sichern“ und dann auf „Video sichern“. Clips, die du nicht sicherst, verschwinden von selbst.' + (k.ton === false ? ' Dieser Clip hat keinen Ton, weil das Mikrofon aus war oder nichts geliefert hat.' : '');
   };
   $('clipliste').replaceChildren(...liste.map(k => { const b = mach('button', '', k.titel.name); b.append(mach('small', '', k.titel.darts)); b.onclick = () => zeige(k); return b; }));
   const da = liste.length > 0; $('clipfilm').hidden = !da; $('teilen').hidden = !da;
@@ -289,6 +301,7 @@ function oeffnen(s) {
   $('regel').hidden = typeof s.modus !== 'number'; $('regel').textContent = s.doppel ? 'Doppel aus' : 'Beliebig aus';
   $('feld').replaceChildren(s.modus === 'cricket' ? mach('table') : scheibe.svg, live, $('livetext'));
   netz.senden({ art: 'neu' }); netz.senden({ art: 'hallo' }); zeigen();
+  const a = opt.aufnahme; if (a && (a.kamera || a.mikro) && !clip.will.kamera && !clip.will.mikro) aufnahme({ ...a });
 }
 $('ton').onclick = () => { opt.ton = !opt.ton; merken('dart2', opt); if (!opt.ton) speechSynthesis.cancel(); zeigen(); };
 
