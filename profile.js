@@ -18,7 +18,7 @@ function archivieren(sp) {
 }
 // Fertige Durchgänge einer Übung, ältester zuerst. w ist das Ergebnis: Punkte, beim Warm-up die Trefferquote
 const ergebnisse = (name, art, ohne, ziel) => archiv().filter(([k, e]) => e.m === art && (!ziel || e.z === ziel) && e.ende && k !== 's:' + ohne).map(([k, e]) => ({ id: +k.slice(2), z: e.z, zz: e.zz, s: e.s.find(x => x.n === name) })).filter(x => x.s && x.s.d)
-  .map(x => ({ id: x.id, z: x.z, zz: x.zz, o: x.s.o, g: x.s.g, w: art === 'warm' ? Math.round(100 * x.s.t / x.s.d) : x.s.r, q: x.s.q })).sort((a, b) => a.id - b.id);
+  .map(x => ({ id: x.id, z: x.z, zz: x.zz, o: x.s.o, g: x.s.g, t: x.s.t, d: x.s.d, w: art === 'warm' ? Math.round(100 * x.s.t / x.s.d) : x.s.r, q: x.s.q })).sort((a, b) => a.id - b.id);
 const archiv = () => Object.keys(localStorage).filter(k => k.startsWith('s:')).map(k => [k, lesen(k, null)]).filter(x => x[1]);
 
 function gesamt(name) {
@@ -95,7 +95,7 @@ function profilZeigen(name, zurueck) {
       const l = ergebnisse(name, art);
       for (const n of [...new Set(l.map(x => x.z))]) {
         const m = l.filter(x => x.z === n), b = block('100 auf ' + n, [kachel(m.length, 'Mal gemacht'), kachel(Math.max(...m.map(x => x.w)), 'Rekord von 100'), kachel(m[m.length - 1].w, 'Letztes Ergebnis')]);
-        b.append(trefferKarte(m.flatMap(x => x.o), m[0].zz)); teile.push(b);
+        const k = mach('button', '', 'Jeden Durchgang einzeln ansehen'); k.onclick = () => frueher(name, n); b.append(k, trefferKarte(m.flatMap(x => x.o), m[0].zz)); teile.push(b);
       }
       continue;
     }

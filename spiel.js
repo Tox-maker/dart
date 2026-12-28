@@ -37,7 +37,7 @@ function berechneUebung(spiel) {
       else if (hundert) { // jeder Dart in der Zahl zählt, genau: davon im gewählten Ring
         const r = runden[nr], f = e.feld;
         if (f.zahl === r.z) { s.treffer++; s.rest++; zug.summe++; if (f.mal === (r.z === 25 ? 2 : r.m)) s.genau++; }
-        if (f.x !== undefined) s.orte.push([Math.round(f.x), Math.round(f.y)]);
+        if (f.x !== undefined) s.orte.push([Math.round(f.x * 10) / 10, Math.round(f.y * 10) / 10]);
       } else { q().wurf++; if (trifft(runden[nr], e.feld)) { q().treffer++; s.treffer++; if (bob) { zug.summe += 2 * runden[nr].z; s.rest += 2 * runden[nr].z; } } }
       if (zug.darts.length === anzahl()) schluss();
       return;
