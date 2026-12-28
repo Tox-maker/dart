@@ -9,16 +9,19 @@ const _auf = (m, ...l) => l.flatMap(z => [{ z, m }, { z, m }]);
 const UEBUNGEN = {
   warm: { name: 'Warm-up', kurz: 'Locker einwerfen, dann Triple, Bull und Doppel', text: '60 Darts, etwa 10 Minuten: erst locker auf 20, 19 und 18, dann die Triple, dann Bull und zum Schluss die Doppel 20, 16 und 10. Auf jedes Ziel 6 Darts.', runden: [..._auf(0, 20, 19, 18), ..._auf(3, 20, 19, 18), ..._auf(0, 25), ..._auf(2, 20, 16, 10)] },
   bob: { name: 'Bob’s 27', kurz: 'Doppel unter Druck, von D1 bis Bull', text: 'Du startest mit 27 Punkten und wirfst 3 Darts auf jedes Doppel, von D1 bis D20 und dann Bull. Jeder Treffer bringt den Wert vom Doppel dazu. Triffst du mit keinem der 3 Darts, geht er einmal ab. Bei 0 oder weniger ist Schluss.', runden: [...Array(20).keys()].map(i => ({ z: i + 1, m: 2 })).concat({ z: 25, m: 2 }) },
-  punkte: { name: 'Punkte sammeln', kurz: '10 Aufnahmen, so viele Punkte wie möglich', text: '10 Aufnahmen, also 30 Darts. Hol so viele Punkte wie möglich, am besten auf die Triple 20. Gut für den Average.', runden: Array(10).fill(null) }
+  punkte: { name: 'Punkte sammeln', kurz: '10 Aufnahmen, so viele Punkte wie möglich', text: '10 Aufnahmen, also 30 Darts. Hol so viele Punkte wie möglich, am besten auf die Triple 20. Gut für den Average.', runden: Array(10).fill(null) },
+  hundert: { name: '100 auf X', kurz: 'Ein Ziel, 100 Darts, danach siehst du, wo alle gelandet sind', text: 'Such dir ein Ziel aus und wirf 100 Darts darauf. Am Ende zeigt dir eine Scheibe, wo sie gelandet sind und ob du in eine Richtung ziehst. Zwischendurch tippst du oben auf deinen Namen, dann siehst du den Stand.', runden: Array(34).fill(null) } // 33 Aufnahmen und ein letzter Dart
 };
 const zielName = r => r.z === 25 ? 'Bull' : (r.m === 3 ? 'T' : r.m === 2 ? 'D' : '') + r.z;
+const uebungName = sp => sp.ziel ? '100 auf ' + zielName(sp.ziel) : UEBUNGEN[sp.modus].name;
 const trifft = (r, f) => f.zahl === r.z && (!r.m || f.mal === r.m);
 function berechneUebung(spiel) {
-  const art = spiel.modus, runden = UEBUNGEN[art].runden, bob = art === 'bob', ziele = art === 'punkte' ? [] : [...new Set(runden.map(zielName))];
-  const s = { name: spiel.namen[0], rest: bob ? 27 : 0, legs: 0, saetze: 0, punkte: 0, darts: 0, treffer: 0, beste: 0, hoch: [0, 0, 0], finish: 0, marken: {}, letzte: [], stufen: [0, 0, 0, 0], aufAus: 0, aus: 0, quote: ziele.map(() => ({ wurf: 0, treffer: 0 })) };
+  const art = spiel.modus, hundert = art === 'hundert', runden = hundert ? Array(34).fill(spiel.ziel) : UEBUNGEN[art].runden, bob = art === 'bob', frei = hundert || art === 'punkte', ziele = frei ? [] : [...new Set(runden.map(zielName))];
+  const s = { name: spiel.namen[0], rest: bob ? 27 : 0, legs: 0, saetze: 0, punkte: 0, darts: 0, treffer: 0, beste: 0, hoch: [0, 0, 0], finish: 0, marken: {}, letzte: [], stufen: [0, 0, 0, 0], aufAus: 0, aus: 0, quote: ziele.map(() => ({ wurf: 0, treffer: 0 })), genau: 0, orte: [] };
   s.vor = stand(s);
   let nr = 0, gezaehlt = false; const neu = () => ({ start: s.rest, darts: [], fertig: false, bust: false, sieg: false, summe: 0 });
   let zug = neu();
+  const anzahl = () => hundert && nr === 33 ? 1 : 3;
   const q = () => s.quote[ziele.indexOf(zielName(runden[nr]))];
   const schluss = () => { // Aufnahme ist komplett
     zug.fertig = true;
@@ -31,13 +34,17 @@ function berechneUebung(spiel) {
       if (zug.fertig) return;
       zug.darts.push({ ...e, nr: i });
       if (art === 'punkte') { zug.summe += e.feld.wert; s.rest += e.feld.wert; }
-      else { q().wurf++; if (trifft(runden[nr], e.feld)) { q().treffer++; s.treffer++; if (bob) { zug.summe += 2 * runden[nr].z; s.rest += 2 * runden[nr].z; } } }
-      if (zug.darts.length === 3) schluss();
+      else if (hundert) { // jeder Dart in der Zahl zählt, genau: davon im gewählten Ring
+        const r = runden[nr], f = e.feld;
+        if (f.zahl === r.z) { s.treffer++; s.rest++; zug.summe++; if (f.mal === (r.z === 25 ? 2 : r.m)) s.genau++; }
+        if (f.x !== undefined) s.orte.push([Math.round(f.x), Math.round(f.y)]);
+      } else { q().wurf++; if (trifft(runden[nr], e.feld)) { q().treffer++; s.treffer++; if (bob) { zug.summe += 2 * runden[nr].z; s.rest += 2 * runden[nr].z; } } }
+      if (zug.darts.length === anzahl()) schluss();
       return;
     }
     if (zug.spielsieg) return;
-    if (!zug.fertig) { if (art !== 'punkte') q().wurf += 3 - zug.darts.length; schluss(); } // nicht erkannte Darts zählen als daneben
-    zaehlen(3); if (zug.spielsieg) { gezaehlt = true; return; }
+    if (!zug.fertig) { if (!frei) q().wurf += 3 - zug.darts.length; schluss(); } // nicht erkannte Darts zählen als daneben
+    zaehlen(anzahl()); if (zug.spielsieg) { gezaehlt = true; return; }
     s.letzte = [{ darts: zug.darts.map(d => d.feld.name), summe: zug.summe, bust: false }, ...s.letzte].slice(0, 3);
     nr++; zug = neu();
   });
@@ -46,7 +53,7 @@ function berechneUebung(spiel) {
     if (art === 'punkte' && zug.summe >= 60) s.stufen[zug.summe === 180 ? 3 : zug.summe >= 140 ? 2 : zug.summe >= 100 ? 1 : 0]++;
   }
   if (zug.darts.length && !gezaehlt) zaehlen(zug.darts.length);
-  return { spieler: [s], dran: 0, zug, uhr: false, cricket: false, uebung: art, ziel: runden[nr], ziele, runde: nr + 1, runden: runden.length, leg: 1, satz: 1, legZiel: 1, satzZiel: 1, verlauf: [], folge: [] };
+  return { spieler: [s], dran: 0, zug, uhr: false, cricket: false, uebung: art, proZug: anzahl(), ziel: runden[nr], ziele, runde: nr + 1, runden: runden.length, leg: 1, satz: 1, legZiel: 1, satzZiel: 1, verlauf: [], folge: [] };
 }
 
 // spiel: { modus: 301|501|701|'uhr'|'cricket', doppel: bool, legs: Legs pro Satz, saetze: Sätze, namen: [], ereignisse: [{art:'dart',feld:{...}}, {art:'weiter'}] }

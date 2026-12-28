@@ -10,15 +10,15 @@ function archivieren(sp) {
   const jetzt = berechnen(sp), z = jetzt.zug, uhr = jetzt.uhr || !!jetzt.uebung;
   // Eine fertige Aufnahme abschließen, damit auch der letzte Wurf vom Spiel ganz mitzählt
   const s = z.fertig ? berechnen({ ...sp, ereignisse: [...sp.ereignisse, { art: 'weiter' }] }) : jetzt;
-  const e = { m: sp.modus, ende: z.spielsieg ? 1 : 0, zahl: sp.namen.length, s: s.spieler.map((x, i) => {
+  const e = { m: sp.modus, z: sp.ziel ? zielName(sp.ziel) : undefined, zz: sp.ziel, ende: z.spielsieg ? 1 : 0, zahl: sp.namen.length, s: s.spieler.map((x, i) => {
     const eigene = s.verlauf.filter(v => v.sieger === i).map(v => v.werte[i].darts);
-    return { n: !sp.online ? x.name : x.name === sp.online.ich ? sp.online.profil : null, p: x.punkte, d: x.darts, t: x.treffer, l: eigene.length, w: z.spielsieg && jetzt.dran === i ? 1 : 0, a: x.hoch, b: x.beste, f: x.finish, r: jetzt.uebung ? x.rest : undefined, k: eigene.length ? Math.min(...eigene) : 0, q: uhr ? x.quote.map(q => [q.wurf, q.treffer]) : undefined };
+    return { n: !sp.online ? x.name : x.name === sp.online.ich ? sp.online.profil : null, p: x.punkte, d: x.darts, t: x.treffer, l: eigene.length, w: z.spielsieg && jetzt.dran === i ? 1 : 0, a: x.hoch, b: x.beste, f: x.finish, r: jetzt.uebung ? x.rest : undefined, g: sp.ziel ? x.genau : undefined, o: sp.ziel ? x.orte : undefined, k: eigene.length ? Math.min(...eigene) : 0, q: uhr ? x.quote.map(q => [q.wurf, q.treffer]) : undefined };
   }).filter(x => opt.spieler.includes(x.n)) };
   try { localStorage.setItem(k, JSON.stringify(e)); } catch (f) { console.warn(f); }
 }
 // Fertige Durchgänge einer Übung, ältester zuerst. w ist das Ergebnis: Punkte, beim Warm-up die Trefferquote
-const ergebnisse = (name, art, ohne) => archiv().filter(([k, e]) => e.m === art && e.ende && k !== 's:' + ohne).map(([k, e]) => ({ id: +k.slice(2), s: e.s.find(x => x.n === name) })).filter(x => x.s && x.s.d)
-  .map(x => ({ id: x.id, w: art === 'warm' ? Math.round(100 * x.s.t / x.s.d) : x.s.r, q: x.s.q })).sort((a, b) => a.id - b.id);
+const ergebnisse = (name, art, ohne, ziel) => archiv().filter(([k, e]) => e.m === art && (!ziel || e.z === ziel) && e.ende && k !== 's:' + ohne).map(([k, e]) => ({ id: +k.slice(2), z: e.z, zz: e.zz, s: e.s.find(x => x.n === name) })).filter(x => x.s && x.s.d)
+  .map(x => ({ id: x.id, z: x.z, zz: x.zz, o: x.s.o, g: x.s.g, w: art === 'warm' ? Math.round(100 * x.s.t / x.s.d) : x.s.r, q: x.s.q })).sort((a, b) => a.id - b.id);
 const archiv = () => Object.keys(localStorage).filter(k => k.startsWith('s:')).map(k => [k, lesen(k, null)]).filter(x => x[1]);
 
 function gesamt(name) {
@@ -91,6 +91,14 @@ function profilZeigen(name, zurueck) {
     z.append(...u.q.map((w, i) => quotenFeld(RUNDE_ZIELE[i], w[0], w[1]))); q.append(z); b.append(q); teile.push(b);
   }
   for (const [art, ue] of Object.entries(UEBUNGEN)) {
+    if (art === 'hundert') { // jedes Ziel für sich, die Karte über alle Durchgänge
+      const l = ergebnisse(name, art);
+      for (const n of [...new Set(l.map(x => x.z))]) {
+        const m = l.filter(x => x.z === n), b = block('100 auf ' + n, [kachel(m.length, 'Mal gemacht'), kachel(Math.max(...m.map(x => x.w)), 'Rekord von 100'), kachel(m[m.length - 1].w, 'Letztes Ergebnis')]);
+        b.append(trefferKarte(m.flatMap(x => x.o), m[0].zz)); teile.push(b);
+      }
+      continue;
+    }
     const l = ergebnisse(name, art); if (!l.length) continue; const e = art === 'warm' ? ' %' : '', letzte = l.slice(-5);
     const b = block(ue.name, [kachel(l.length, 'Mal gemacht'), kachel(Math.max(...l.map(x => x.w)) + e, 'Rekord'), kachel(Math.round(letzte.reduce((a, x) => a + x.w, 0) / letzte.length) + e, letzte.length > 1 ? 'Schnitt der letzten ' + letzte.length : 'Letztes Ergebnis')]);
     if (art !== 'punkte') {
