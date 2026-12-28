@@ -6,11 +6,12 @@ class Clip {
     this.c = flaeche; this.c.width = 1280; this.c.height = 720; this.g = flaeche.getContext('2d'); this.text = text;
     this.scheibe = this.film(); this.ich = this.film(); this.ichStrom = null; this.mitte = null; this.auf = null; this.einfach = false; this.fehler = ''; this.laufend = null; this.fertige = []; this.typ = '';
     if (window.MediaRecorder) this.typ = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
-    let n = 0; const bild = () => { if (n++ % 2 === 0 || this.langsam) this.malen(); requestAnimationFrame(bild); }; bild();
+    this.einfach = !window.VideoEncoder; this.ton = null; this.pannen = 0;
+    let n = 0; const bild = t => { requestAnimationFrame(bild); if (t - n < 30) return; n = t; this.malen(); this.kodieren(); }; requestAnimationFrame(bild);
     setInterval(() => this.wechseln(), 1000);
   }
   film() { const v = document.createElement('video'); v.muted = v.playsInline = v.autoplay = true; v.style.cssText = 'position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:0;bottom:0'; document.body.append(v); return v; }
-  get bereit() { return !!this.typ && this.scheibe.videoWidth > 0; }
+  get bereit() { return (!this.einfach || !!this.typ) && this.scheibe.videoWidth > 0; }
   setzeScheibe(s) { this.scheibe.srcObject = s; this.scheibe.play().catch(() => {}); }
   async michFilmen(an) {
     if (this.ichStrom) { this.ichStrom.getTracks().forEach(t => t.stop()); this.ichStrom = null; this.ich.srcObject = null; }
@@ -43,37 +44,83 @@ class Clip {
     g.textAlign = 'center'; g.fillText(t.darts, 640, 678, 440);
     g.font = '84px Bebas'; g.textAlign = 'right'; g.fillText(t.punkte, 1248, 680, 330); g.textBaseline = 'alphabetic';
   }
-  // Eine einzige Aufnahme läuft durch. Der Schnitt liest mit und vergisst alles, was älter als gut eine Minute ist.
-  neu() {
+  // Bilder direkt kodieren, mit eigener Uhr. Safari hängt die Bildzeiten einer normalen Aufnahme ans Mikrofon:
+  // Setzt das aus, wird das Video zum Zeitraffer oder bleibt stehen. Deshalb laufen Bild und Ton getrennt.
+  async neu() {
+    const o = { schnitt: new Schnitt(90), seit: performance.now(), letztes: 0, schluessel: 0, bilder: 0, k: null }; this.auf = o;
+    try {
+      let konfig = null;
+      for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.42e028']) for (const latencyMode of ['realtime', 'quality']) {
+        const x = { codec, width: 1280, height: 720, bitrate: 5e6, framerate: 30, latencyMode, avc: { format: 'avc' } };
+        if (!konfig && (await VideoEncoder.isConfigSupported(x).catch(() => ({}))).supported) konfig = x;
+      }
+      if (!konfig) throw new Error('kein Kodierer');
+      const k = new VideoEncoder({
+        output: (b, m) => {
+          const d = m && m.decoderConfig && m.decoderConfig.description;
+          if (d && !o.schnitt.spuren) o.schnitt.film(1280, 720, new Uint8Array(ArrayBuffer.isView(d) ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d.slice(0)));
+          if (!o.schnitt.spuren) return;
+          const u = new Uint8Array(b.byteLength); b.copyTo(u); o.schnitt.dazuBild(b.timestamp / 1e6, b.type === 'key', u); o.bilder++; o.letztes = performance.now();
+        },
+        error: e => { this.panne(o, e.message); }
+      });
+      k.configure(konfig); o.codec = konfig.codec + ' ' + konfig.latencyMode; o.k = k;
+    } catch (e) { this.panne(o, e.message); }
+  }
+  panne(o, text) { this.fehler = 'Bild: ' + text; if (this.auf !== o) return; this.auf = null; try { o.k.close(); } catch (e) {} if (o.bilder > 300) this.pannen = 0; if (++this.pannen >= 4 && this.typ) this.einfach = true; }
+  kodieren() {
+    const o = this.auf; if (!o || o.einfach || !o.k || !this.bereit || o.k.encodeQueueSize > 4) return;
+    const t = performance.now(), voll = t - o.schluessel >= 1000; if (voll) o.schluessel = t;
+    try { const f = new VideoFrame(this.c, { timestamp: Math.round(t * 1000), alpha: 'discard' }); try { o.k.encode(f, { keyFrame: voll }); } finally { f.close(); } } catch (e) { this.panne(o, e.message); }
+  }
+  // Ton als eigene Aufnahme. Klappt er nicht, gibt es den Clip eben ohne Ton.
+  tonNeu() {
+    const typ = ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4'].find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)), spur = this.ichStrom && this.ichStrom.getAudioTracks()[0];
+    if (!typ || !spur || spur.readyState !== 'live') return;
+    const o = { schnitt: new Schnitt(90), seit: performance.now(), letztes: performance.now(), abstand: [], kette: Promise.resolve() }; this.ton = o;
+    try {
+      o.r = new MediaRecorder(new MediaStream([spur]), { mimeType: typ });
+      o.r.ondataavailable = e => {
+        if (!e.data.size) return; const da = o.letztes = performance.now();
+        o.kette = o.kette.then(async () => {
+          o.schnitt.dazu(new Uint8Array(await e.data.arrayBuffer()));
+          const s = this.tonSpur(o); if (!s) return;
+          if (o.erstes === undefined) o.erstes = s.proben[0].t / s.takt;
+          o.abstand.push(da / 1000 - s.ende / s.takt); if (o.abstand.length > 3) o.abstand.shift();
+        }).catch(f => { this.fehler = 'Ton: ' + f.message; });
+      };
+      o.r.start(1000);
+    } catch (e) { this.fehler = 'Ton: ' + e.message; }
+  }
+  tonSpur(o) { return o && o.schnitt.spuren && o.schnitt.spuren.find(s => s.art === 'soun' && s.proben.length); }
+  // Uhrzeit (Sekunden) minus Zeit in der Tonaufnahme
+  versatz(o) {
+    const frueh = Math.min(...o.abstand), start = o.seit / 1000 - o.erstes;
+    return start <= frueh + .3 && frueh - start < .8 ? start : frueh;
+  }
+  tonWeg() { const o = this.ton; this.ton = null; if (o && o.r && o.r.state !== 'inactive') try { o.r.stop(); } catch (e) {} }
+  // Notlösung für alte Geräte: normale Aufnahme, eine je Spielzug
+  neuEinfach() {
     const s = this.c.captureStream(30);
-    if (this.ichStrom) this.ichStrom.getAudioTracks().forEach(t => s.addTrack(t));
-    const o = { bild: s.getVideoTracks(), seit: performance.now(), schnitt: new Schnitt(), teile: [], kette: Promise.resolve(), abstand: [], stuecke: 0 };
-    o.r = new MediaRecorder(s, { mimeType: this.typ, videoBitsPerSecond: 6e6, videoKeyFrameIntervalDuration: 1000 });
-    o.r.ondataavailable = e => {
-      if (!e.data.size) return;
-      const da = performance.now(); o.stuecke++;
-      if (this.einfach) { o.teile.push(e.data); return; }
-      o.kette = o.kette.then(async () => {
-        o.schnitt.dazu(new Uint8Array(await e.data.arrayBuffer()));
-        if (o.schnitt.bild) { o.erstes = o.erstes === undefined ? o.schnitt.anfang : o.erstes; o.abstand.push(da / 1000 - o.schnitt.ende); if (o.abstand.length > 20) o.abstand.shift(); }
-      }).catch(f => { this.fehler = 'Schnitt: ' + f.message; this.einfach = true; });
-    };
+    const o = { einfach: true, bild: s.getVideoTracks(), seit: performance.now(), teile: [] };
+    o.r = new MediaRecorder(s, { mimeType: this.typ, videoBitsPerSecond: 6e6 });
+    o.r.ondataavailable = e => { if (e.data.size) o.teile.push(e.data); };
     o.r.onerror = e => { this.fehler = 'Aufnahme: ' + (e.error && e.error.name); };
     o.r.start(1000); return o;
   }
-  // Uhrzeit (Sekunden) minus Zeit in der Aufnahme
-  versatz(o) {
-    const frueh = Math.min(...o.abstand), start = o.seit / 1000 - o.erstes;
-    return start <= frueh + .3 && frueh - start < 3 ? start : frueh;
-  }
+  // Jede Sekunde: läuft noch alles? Sonst neu starten.
   wechseln() {
     if (!this.bereit) return;
-    if (this.auf && this.auf.r.state !== 'recording') this.auf = null; // z. B. nach einem Anruf
-    if (this.auf && !this.einfach && !this.auf.schnitt.bild && performance.now() - this.auf.seit > 15000) { this.fehler = this.auf.schnitt.fehler || 'Aufnahme nicht lesbar'; this.einfach = true; }
-    if (this.einfach && this.auf && !this.auf.einfach) this.stopp();
-    if (!this.auf) try { this.auf = this.neu(); this.auf.einfach = this.einfach; } catch (e) { this.fehler = e.message; this.typ = ''; }
+    const jetzt = performance.now(), o = this.auf;
+    if (o && o.einfach) { if (o.r.state !== 'recording') this.auf = null; }
+    else if (o && this.einfach) this.auf = null;
+    else if (o && !document.hidden && jetzt - Math.max(o.seit, o.letztes, this.sichtbar || 0) > 5000) this.panne(o, 'keine Bilder mehr');
+    if (!this.auf) { if (this.einfach) try { this.auf = this.neuEinfach(); } catch (e) { this.fehler = e.message; } else this.neu(); }
+    if (this.einfach) return;
+    if (this.ton && (!this.ichStrom || !this.ton.r || this.ton.r.state !== 'recording' || jetzt - this.ton.letztes > 6000)) this.tonWeg();
+    if (!this.ton && this.ichStrom) this.tonNeu();
   }
-  stopp() { const o = this.auf; this.auf = null; if (!o) return Promise.resolve(null); return new Promise(f => { const weg = () => { o.bild.forEach(t => t.stop()); f(o); }; o.r.onstop = weg; try { o.r.stop(); } catch (e) { weg(); } }); }
+  stopp() { const o = this.auf; this.auf = null; if (!o || !o.einfach) return Promise.resolve(null); return new Promise(f => { const weg = () => { o.bild.forEach(t => t.stop()); f(o); }; o.r.onstop = weg; try { o.r.stop(); } catch (e) { weg(); } }); }
   // Stand vom Spielzug: { id, titel, darts: Anzahl, fertig, neu: gerade kam ein Dart dazu }. null: Spiel verlassen.
   zug(z) {
     const l = this.laufend, jetzt = performance.now() / 1000;
@@ -94,7 +141,7 @@ class Clip {
     const c = { id: l.id, titel: l.titel, datei: null }; this.letztes = bis;
     c.bereit = this.ausschnitt(l.von, bis).then(b => {
       if (!b || !b.size) return;
-      const typ = this.typ.split(';')[0];
+      const typ = b.type;
       c.datei = new File([b], 'Dart ' + new Date().toLocaleString('de-DE').replace(/[.:,]+/g, '-') + (typ === 'video/mp4' ? '.mp4' : '.webm'), { type: typ });
     }).catch(e => { this.fehler = 'Clip: ' + e.message; });
     this.fertige.unshift(c); this.fertige.length = Math.min(3, this.fertige.length);
@@ -102,22 +149,24 @@ class Clip {
   async ausschnitt(von, bis) {
     const o = this.auf; if (!o) return null;
     if (o.einfach) { const x = await this.stopp(); this.wechseln(); return new Blob(x.teile, { type: this.typ.split(';')[0] }); }
-    // Die Aufnahme kommt in Stücken von etwa einer Sekunde: warten, bis das Ende da ist.
-    for (let i = 0; i < 40; i++) {
-      await o.kette;
-      if (o.schnitt.bild && o.schnitt.ende + this.versatz(o) >= bis) break;
-      if (i % 5 === 4 && o.r.state === 'recording') try { o.r.requestData(); } catch (e) {}
-      await new Promise(f => setTimeout(f, 150));
+    for (let i = 0; i < 20 && o.schnitt.ende < bis; i++) await new Promise(f => setTimeout(f, 100));
+    let ton = null; const t = this.ton;
+    if (this.tonSpur(t)) { // der Ton kommt in Stücken von etwa einer Sekunde
+      for (let i = 0; i < 12; i++) { await t.kette; const s = this.tonSpur(t); if (s.ende / s.takt + this.versatz(t) >= bis) break; await new Promise(f => setTimeout(f, 150)); }
+      ton = this.tonSpur(t); ton.versatz = this.versatz(t);
+      if (ton.ende / ton.takt + ton.versatz < von + 1) ton = null;
     }
-    if (!o.schnitt.bild) return null;
-    const v = this.versatz(o); return o.schnitt.schneiden(von - v, bis - v);
+    const b = o.schnitt.schneiden(von, bis, ton); if (!b) this.fehler = 'Clip leer: ' + von.toFixed(1) + '-' + bis.toFixed(1) + ' von ' + o.schnitt.anfang.toFixed(1) + '-' + o.schnitt.ende.toFixed(1); return b;
   }
-  verwerfen() { if (this.laufend) { clearTimeout(this.laufend.uhr); this.laufend = null; } this.stopp(); }
-  // Die letzten 3 Spielzüge, neuester zuerst. Ist einer gerade zu Ende, kurz auf den Nachlauf warten.
+  verwerfen() { if (this.laufend) { clearTimeout(this.laufend.uhr); this.laufend = null; } this.stopp(); this.tonWeg(); this.wechseln(); }  // Die letzten 3 Spielzüge, neuester zuerst. Ist einer gerade zu Ende, kurz auf den Nachlauf warten.
   async holen() {
     while (this.laufend && this.laufend.uhr) await new Promise(f => setTimeout(f, 100));
     const l = [...this.fertige]; await Promise.all(l.map(c => c.bereit)); return l.filter(c => c.datei);
   }
   // Für den Bericht
-  get stand() { const o = this.auf, b = o && o.schnitt.bild; return `Clip ${this.typ} ${this.einfach ? 'einfach' : 'Schnitt'} Stücke ${o ? o.stuecke : '-'} Bilder ${b ? b.proben.length : 0} volle ${b ? b.proben.filter(p => p.voll).length : 0} in ${b ? (o.schnitt.ende - o.schnitt.anfang).toFixed(1) : 0} s ${this.fehler}`; }
+  get stand() {
+    const o = this.auf, b = o && !o.einfach && o.schnitt.bild, s = this.tonSpur(this.ton);
+    return `Clip v17 ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'}, Clips ${this.fertige.length}, Pannen ${this.pannen} ${this.fehler}`;
+  }
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) clip.sichtbar = performance.now(); });

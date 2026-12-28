@@ -30,7 +30,22 @@ class Schnitt {
       if (k.typ === 'mdat' && this.moof && this.spuren) { this.teil(this.moof, u, k); this.moof = null; }
       fertig = k.e;
     }
-    this.rest = u.slice(fertig); this.pos += fertig;
+    this.rest = u.slice(fertig); this.pos += fertig; this.kuerzen();
+  }
+  // Eigene Bildspur ohne Aufnahme-Datei: die Bilder kommen fertig kodiert einzeln dazu. avcC beschreibt den Kodierer.
+  film(b, h, avcC) {
+    const k = (typ, l) => { const r = new Uint8Array(l.length + 8); new DataView(r.buffer).setUint32(0, r.length); r.set([...typ].map(x => x.charCodeAt(0)), 4); r.set(l, 8); return r; };
+    const a = k('avcC', avcC), e = new Uint8Array(78 + a.length), d = new DataView(e.buffer);
+    d.setUint16(6, 1); d.setUint16(24, b); d.setUint16(26, h); d.setUint32(28, 0x480000); d.setUint32(32, 0x480000); d.setUint16(40, 1); d.setUint16(74, 24); d.setInt16(76, -1); e.set(a, 78);
+    const v = k('avc1', e), i = new Uint8Array(8 + v.length); i[7] = 1; i.set(v, 8);
+    const t = new Uint8Array(52), td = new DataView(t.buffer); [[8, 0x10000], [24, 0x10000], [40, 0x40000000], [44, b * 65536], [48, h * 65536]].forEach(([o, x]) => td.setUint32(o, x));
+    this.spuren = [{ nr: 1, takt: 90000, art: 'vide', stsd: k('stsd', i), tkhd: t, proben: [], ende: 0 }];
+  }
+  dazuBild(sekunde, voll, u) {
+    const s = this.spuren[0], t = Math.round(sekunde * s.takt); if (t <= s.ende - 3000 && s.proben.length) return;
+    s.proben.push({ t, da: 3000, ct: 0, voll, u }); s.ende = t + 3000; if (voll) this.kuerzen();
+  }
+  kuerzen() {
     for (const s of this.spuren || []) { // Altes vergessen, aber immer ab einem vollen Bild
       const n = s.proben.length; if (!n) continue;
       const alt = s.proben[n - 1].t - this.behalten * s.takt; let i = 0, letzt = 0;
@@ -92,15 +107,16 @@ class Schnitt {
   get ende() { const b = this.bild; return b ? b.ende / b.takt : 0; }
 
   // Fertige MP4-Datei von..bis (Sekunden der Aufnahme). Der Anfang sitzt genau, auch wenn das nächste volle Bild früher liegt.
-  schneiden(von, bis) {
+  // ton: Spur aus einer zweiten Aufnahme, ton.versatz = Unterschied der beiden Uhren in Sekunden.
+  schneiden(von, bis, ton) {
     const b = this.bild; if (!b) return null;
     von = Math.max(von, b.proben.find(p => p.voll) ? b.proben.find(p => p.voll).t / b.takt : 0); bis = Math.min(bis, this.ende);
     if (bis - von < .5) return null;
     const teile = [];
-    for (const s of this.spuren) {
+    for (const s of ton ? [...this.spuren, ton] : this.spuren) { const v = s.versatz || 0;
       if (!s.proben.length) continue;
       let i0 = -1, i1 = 0;
-      s.proben.forEach((p, i) => { if (p.voll && (p.t <= von * s.takt || i0 < 0)) i0 = i; if (p.t < bis * s.takt) i1 = i + 1; });
+      s.proben.forEach((p, i) => { if (p.voll && (p.t <= (von - v) * s.takt || i0 < 0)) i0 = i; if (p.t < (bis - v) * s.takt) i1 = i + 1; });
       if (i0 < 0 || i1 <= i0) continue;
       teile.push({ s, p: s.proben.slice(i0, i1) });
     }
@@ -111,7 +127,7 @@ class Schnitt {
     const spur = (x, nr, ort) => {
       const { s, p } = x, n = p.length, dauern = p.map((q, i) => i + 1 < n ? Math.max(1, p[i + 1].t - q.t) : q.da || Math.round(s.takt / 30)), summe = dauern.reduce((a, q) => a + q, 0);
       const lauf = l => { const r = []; for (const w of l) { if (r.length && r[r.length - 1] === w) r[r.length - 2]++; else r.push(1, w); } return z32(r.length / 2, ...r); };
-      const start = Math.round(von * s.takt) - p[0].t, schnitte = start >= 0 ? [lang, start + p[0].ct, 0x10000] : [Math.round(-start / s.takt * 1000), -1, 0x10000, Math.max(1, lang - Math.round(-start / s.takt * 1000)), p[0].ct, 0x10000];
+      const start = Math.round((von - (s.versatz || 0)) * s.takt) - p[0].t, schnitte = start >= 0 ? [lang, start + p[0].ct, 0x10000] : [Math.round(-start / s.takt * 1000), -1, 0x10000, Math.max(1, lang - Math.round(-start / s.takt * 1000)), p[0].ct, 0x10000];
       const tab = [s.stsd, k('stts', z32(0), lauf(dauern))];
       if (p.some(q => q.ct)) tab.push(k('ctts', z32(0x1000000), lauf(p.map(q => q.ct))));
       if (s.art === 'vide') { const v = []; p.forEach((q, i) => { if (q.voll) v.push(i + 1); }); tab.push(k('stss', z32(0, v.length, ...v))); }
