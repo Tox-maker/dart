@@ -6,7 +6,8 @@ const CRICKET = [20, 19, 18, 17, 16, 15, 25];
 // spiel: { modus: 301|501|701|'uhr'|'cricket', doppel: bool, legs: Legs pro Satz, saetze: Sätze, namen: [], ereignisse: [{art:'dart',feld:{...}}, {art:'weiter'}] }
 function berechnen(spiel) {
   const uhr = spiel.modus === 'uhr', cricket = spiel.modus === 'cricket', startwert = uhr || cricket ? 0 : spiel.modus;
-  const spieler = spiel.namen.map(name => ({ name, rest: startwert, legs: 0, punkte: 0, darts: 0, beste: 0, hoch: [0, 0, 0], finish: 0, treffer: 0, marken: {}, quote: uhr ? RUNDE_ZIELE.map(() => ({ wurf: 0, treffer: 0 })) : [], saetze: 0, letzte: [], vor: { punkte: 0, darts: 0, treffer: 0 } }));
+  const spieler = spiel.namen.map(name => ({ name, rest: startwert, legs: 0, punkte: 0, darts: 0, beste: 0, hoch: [0, 0, 0], finish: 0, treffer: 0, marken: {}, quote: uhr ? RUNDE_ZIELE.map(() => ({ wurf: 0, treffer: 0 })) : [], saetze: 0, letzte: [], stufen: [0, 0, 0, 0], aufAus: 0, aus: 0 }));
+  spieler.forEach(x => x.vor = stand(x));
   // spiel.bis: legs und saetze sind die Zahl, die man gewinnen muss. Ältere Spiele ohne bis: von 3 Legs braucht man zu zweit 2.
   const noetig = n => !n ? Infinity : spieler.length > 1 && !spiel.bis ? Math.ceil(n / 2) : n, legZiel = noetig(spiel.legs), satzZiel = noetig(spiel.saetze), verlauf = [];
   let runde = 1, leg = 1, satz = 1, satzAnfang = 0;
@@ -33,20 +34,25 @@ function berechnen(spiel) {
         if (CRICKET.every(x => s.marken[x] === 3) && spieler.every(x => x.rest <= s.rest)) zug.sieg = zug.fertig = true;
       } else {
         const rest = s.rest - e.feld.wert;
+        if (ausChance(s.rest, spiel.doppel, zug.darts.length === 3, e.feld)) s.aufAus++;
         if (rest < 0 || (spiel.doppel && (rest === 1 || (rest === 0 && e.feld.mal !== 2)))) { zug.bust = zug.fertig = true; s.rest = zug.start; zug.summe = 0; }
-        else { s.rest = rest; zug.summe += e.feld.wert; if (!rest) zug.sieg = zug.fertig = true; }
+        else { s.rest = rest; zug.summe += e.feld.wert; if (!rest) { zug.sieg = zug.fertig = true; s.aus++; } }
       }
       if (zug.darts.length === 3) zug.fertig = true;
       zug.satzsieg = zug.sieg && s.legs + 1 >= legZiel; zug.spielsieg = zug.satzsieg && s.saetze + 1 >= satzZiel;
     } else {
       if (uhr && !zug.sieg) s.quote[s.rest].wurf += 3 - zug.darts.length; // nicht erkannte Darts zählen als daneben
+      if (!uhr && !cricket) {
+        if (!zug.fertig) for (let i = zug.darts.length; i < 3; i++) if (ausChance(s.rest, spiel.doppel, i === 2)) s.aufAus++; // auch hier: nicht erkannt heißt daneben
+        if (zug.summe >= 60) s.stufen[zug.summe === 180 ? 3 : zug.summe >= 140 ? 2 : zug.summe >= 100 ? 1 : 0]++;
+      }
       s.punkte += zug.summe; s.darts += zug.sieg ? zug.darts.length : 3;
       s.letzte = [{ darts: zug.darts.map(d => d.feld.name), summe: zug.summe, bust: zug.bust }, ...s.letzte].slice(0, 3);
       s.beste = Math.max(s.beste, zug.summe);
       if (!uhr && !cricket) { if (zug.summe >= 100) s.hoch[zug.summe === 180 ? 2 : zug.summe >= 140 ? 1 : 0]++; if (zug.sieg) s.finish = Math.max(s.finish, zug.summe); }
       if (zug.sieg) {
-        s.legs++; verlauf.push({ satz, leg, sieger: dran, werte: spieler.map(imLeg) });
-        spieler.forEach(x => { x.rest = startwert; x.marken = {}; x.vor = { punkte: x.punkte, darts: x.darts, treffer: x.treffer }; }); runde = 1; leg++;
+        s.legs++; verlauf.push({ satz, leg, sieger: dran, finish: uhr || cricket ? 0 : zug.summe, werte: spieler.map(imLeg) });
+        spieler.forEach(x => { x.rest = startwert; x.marken = {}; x.vor = stand(x); }); runde = 1; leg++;
         if (s.legs >= legZiel) { s.saetze++; spieler.forEach(x => x.legs = 0); satz++; leg = 1; anfang = satzAnfang = (satzAnfang + 1) % spieler.length; }
         else anfang = (anfang + 1) % spieler.length;
         dran = anfang;
@@ -73,7 +79,23 @@ function umstellen(spiel, legs, saetze) {
   const n = berechnen(neu), hoch = Math.max(...n.spieler.map(x => x.saetze));
   return hoch > n.satzZiel || (hoch === n.satzZiel && !n.zug.spielsieg) ? null : neu;
 }
-const imLeg = x => ({ punkte: x.punkte - x.vor.punkte, darts: x.darts - x.vor.darts, treffer: x.treffer - x.vor.treffer });
+// Werte für die Zusammenfassungen. stufen: Aufnahmen ab 60, ab 100, ab 140 und 180, jede zählt nur in der höchsten Stufe.
+// aufAus: Darts, mit denen man ausmachen konnte, aus: davon getroffen.
+const rechne = (a, b, f) => ({ ...Object.fromEntries(['punkte', 'darts', 'treffer', 'aufAus', 'aus'].map(k => [k, f(a[k], b[k])])), stufen: a.stufen.map((n, i) => f(n, b.stufen[i])), quote: a.quote.map((q, i) => ({ wurf: f(q.wurf, b.quote[i].wurf), treffer: f(q.treffer, b.quote[i].treffer) })) });
+const stand = x => rechne(x, x, a => a), imLeg = x => rechne(x, x.vor, (a, b) => a - b);
+// Bei 50 stellt man sich oft erst ein Doppel, deshalb zählt sie nur mit dem letzten Dart oder wenn er im Bull-Bereich landet.
+function ausChance(rest, doppel, letzter, f) {
+  if (doppel) return (rest <= 40 && rest % 2 === 0) || (rest === 50 && (letzter || (!!f && f.zahl === 25)));
+  return rest <= 20 || (!!f && f.wert === rest) || (letzter && _alle.some(x => x.wert === rest));
+}
+// Alle Legs mit Werten, auch das laufende, wenn schon jemand geworfen hat
+function auswertung(spiel) {
+  const jetzt = berechnen(spiel), s = jetzt.zug.fertig ? berechnen({ ...spiel, ereignisse: [...spiel.ereignisse, { art: 'weiter' }] }) : jetzt;
+  const legs = [...s.verlauf], werte = s.spieler.map(imLeg);
+  if (!legs.length || (werte.some(x => x.darts) && !jetzt.zug.sieg)) legs.push({ satz: s.satz, leg: s.leg, sieger: -1, finish: 0, werte });
+  return { s, legs, vorbei: !!jetzt.zug.spielsieg };
+}
+const summe = legs => legs.map(l => l.werte).reduce((a, b) => a.map((x, i) => rechne(x, b[i], (p, q) => p + q)));
 
 const _alle = (() => {
   const l = [];

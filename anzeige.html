@@ -47,7 +47,8 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 .letzte{background:var(--schwarz);margin:0 -24px;padding:3px 24px 0;height:min(7.2vh,58px);display:flex;align-items:center;gap:18px;color:#fff;font-size:min(4.6vh,38px);white-space:nowrap;overflow:hidden}.letzte b{font-weight:400;color:var(--orange)}.letzte small{font-size:.62em;color:#a3a3a3;margin-left:auto}.letzte .leise{font-size:.7em;color:#8d8d8d}
 .v4 .letzte,.v5 .letzte,.v6 .letzte{margin:0 -12px;padding:3px 12px 0;gap:9px;font-size:24px}.v4 .letzte small,.v5 .letzte small,.v6 .letzte small{display:none}.v4 .o,.v5 .o,.v6 .o{font-size:20px}.v4 .o>span,.v5 .o>span,.v6 .o>span{display:none}.v4 .gew,.v5 .gew,.v6 .gew{gap:8px;margin:0}
 #laenge{align-items:center;gap:8px 10px;font-size:28px}#laenge span{padding-top:4px}#laenge .weit{margin-left:28px}#laenge span+button{margin-left:2px}#laenge button{min-width:56px;padding:4px 14px 0}#laenge i,#onlinelaenge i,#umwahl i{width:100%;height:0}#umwahl{justify-content:flex-start;align-items:center;font-size:28px;margin:0}#umwahl button{min-width:56px;height:56px;padding:4px 14px 0;border:0}#umwahl button[aria-pressed=true]{background:var(--rot);color:#fff}#umtext{margin:0;font-size:28px;line-height:1.25}#stand.knopf{border:2px solid var(--rot);border-radius:6px;padding:4px 10px 0;cursor:pointer}#laenge p{width:100%;margin:2px 0 0;text-align:center;font-size:24px;opacity:.9}
-#stattabelle table{position:static;height:auto;table-layout:auto;color:var(--tinte)}#stattabelle td{background:#fff!important;font-size:30px;padding:10px 22px 6px;border-bottom:1px solid #d9d0bf;text-align:right}#stattabelle td:first-child{text-align:left}#stattabelle tr:first-child td{font-size:26px;color:#777}#stattabelle tr:last-child td{background:var(--creme)!important}#stattabelle td.sieger{color:var(--rot)}
+#statwahl{justify-content:flex-start;margin:0}#statwahl button{height:52px;padding:4px 20px 0;border:0}#statwahl button[aria-pressed=true]{background:var(--rot);color:#fff}#statistik .karte{min-width:min(620px,94vw);padding-bottom:0}#statistik .karte>.reihe{position:sticky;bottom:0;background:#fff;padding:10px 0 18px}#statwerte table{position:static;height:auto;table-layout:auto;color:var(--tinte)}#statwerte td{background:#fff!important;font-size:34px;padding:7px 18px 3px;border-bottom:1px solid #d9d0bf;text-align:right;white-space:nowrap}#statwerte td:first-child{text-align:left;font-size:28px;color:#666}#statwerte tr:first-child td{font-size:30px}#statwerte .sieger{color:var(--rot)}#statwerte small{font-size:.65em;color:#777;margin-left:10px}
+#stattabelle table{position:static;height:auto;table-layout:auto;color:var(--tinte)}#stattabelle td{background:#fff!important;font-size:30px;padding:10px 22px 6px;border-bottom:1px solid #d9d0bf;text-align:right}#stattabelle td:first-child{text-align:left}#stattabelle tr:first-child td{font-size:26px;color:#777}#stattabelle tr+tr{cursor:pointer}#stattabelle td.sieger{color:var(--rot)}
 #ausbild{position:relative}#ausbild canvas{display:block;max-width:100%;max-height:62vh;background:#222;touch-action:none;margin:0 auto}#austext{font-size:32px;min-height:2.1em;line-height:1.05;display:flex;align-items:center}
 .quote h3{font-size:32px;font-weight:400;margin:0 0 8px;display:flex;justify-content:space-between;gap:30px}.quote h3 span:last-child{color:var(--rot)}.zahlen{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.zahlen div{border-radius:6px;padding:8px 10px 5px;min-width:88px;display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:baseline;column-gap:4px;font-size:30px;white-space:nowrap;background:#ece7dd}.zahlen .z{font-size:20px;opacity:.75}.zahlen small{grid-column:1/-1;font-size:17px;opacity:.75}@media(max-width:900px){.zahlen{grid-template-columns:repeat(5,1fr)}}
 /* Profile */
@@ -104,10 +105,10 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <div class="reihe"><input id="onlinecode" maxlength="8" placeholder="Code" aria-label="Code vom Mitspieler" autocomplete="off" autocapitalize="characters"><button id="onlinemit">Mitspielen</button></div></div>
 <div id="onlinewarten" hidden><span id="onlineraum"></span></div><p id="onlinetext" role="status"></p><div class="reihe"><button class="haupt" id="onlineteilen" hidden>Link schicken</button><button id="onlinezu">Abbrechen</button></div></div></div>
 <div class="decke" id="umfenster" hidden><div class="karte"><h2>Legs und Sätze ändern</h2><div class="arten" id="umwahl"></div><p id="umtext"></p><div class="reihe"><button class="haupt" id="umja">Übernehmen</button><button data-zu>Abbrechen</button></div></div></div>
-<div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
+<div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div class="arten" id="statwahl"></div><div id="statwerte"></div><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
-<script src="schrift.js"></script><script src="erkennung.js?v=2824"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2826"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2822"></script>
+<script src="schrift.js"></script><script src="erkennung.js?v=2824"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2827"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2822"></script>
 <script>
 'use strict';
 const $ = id => document.getElementById(id), alle = s => [...document.querySelectorAll(s)];
@@ -300,7 +301,7 @@ $('los').onclick = () => { oeffnen({ modus: art === '501' ? opt.x01 : art, doppe
 $('fortsetzen').onclick = () => oeffnen(lesen('spiel2', null));
 function oeffnen(s) {
   if (s.online) gegner.los(s.online.raum, s.online.host); else gegner.aus();
-  spiel = s; auswahl = -1; seite('spiel'); wachHalten(); $('titel').textContent = titel(s);
+  spiel = s; auswahl = -1; legsFertig = null; clearTimeout(zusammenZeit); zusammenZeit = 0; $('statistik').hidden = true; seite('spiel'); wachHalten(); $('titel').textContent = titel(s);
   $('regel').hidden = typeof s.modus !== 'number'; $('regel').textContent = s.doppel ? 'Doppel aus' : 'Beliebig aus';
   $('feld').replaceChildren(s.modus === 'cricket' ? mach('table') : scheibe.svg, live, $('livetext'));
   netz.senden({ art: 'neu' }); netz.senden({ art: 'hallo' }); zeigen();
@@ -323,8 +324,6 @@ function dart(f, mehr = {}) {
   }
   if (!mehr.kamera) { auswahl = -1; $('korrektur').hidden = true; }
   geaendert(); dartAnsagen(vorher, f); zeigen();
-  const s = berechnen(spiel), z = s.zug;
-  if (s.uhr && (z.spielsieg || (z.sieg && s.legZiel === Infinity))) setTimeout(() => { if (spiel && berechnen(spiel).zug.sieg) statistik(); }, 1800);
 }
 function dartAnsagen(vorher, f) {
   const s = berechnen(spiel), sp = s.spieler[s.dran], z = s.zug;
@@ -414,22 +413,55 @@ $('umja').onclick = () => { const neu = umstellen(spiel, um.legs, um.saetze); if
 // ---------- Anzeige ----------
 const komma = x => x.toFixed(1).replace('.', ',');
 const schnitt = (s, w) => !w.darts ? '' : s.uhr ? Math.round(100 * w.treffer / w.darts) + ' %' : s.cricket ? 'MPR ' + komma(3 * w.treffer / w.darts) : 'Ø ' + komma(3 * w.punkte / w.darts);
-// Alle Legs mit dem Schnitt von jedem Spieler
-function statistik() {
-  const s = berechnen(spiel), t = mach('table'), zeile = (kopf, werte, sieger) => { const r = mach('tr'); r.append(mach('td', '', kopf), ...werte.map((x, i) => mach('td', i === sieger ? 'sieger' : '', x || '–'))); t.append(r); };
-  const name = (satz, leg) => (s.satzZiel > 1 && s.satzZiel < Infinity ? 'Satz ' + satz + ', ' : '') + 'Leg ' + leg;
-  zeile('', s.spieler.map(x => x.name));
-  s.verlauf.forEach(v => zeile(name(v.satz, v.leg), v.werte.map(x => schnitt(s, x)), v.sieger));
-  zeile(name(s.satz, s.leg), s.spieler.map(x => schnitt(s, imLeg(x))), s.zug.sieg ? s.dran : -1);
-  zeile('Gesamt', s.spieler.map(x => schnitt(s, x)));
-  $('quoten').hidden = !s.uhr; $('quoten').replaceChildren(...!s.uhr ? [] : s.spieler.map(x => {
+// Zusammenfassung: ein Leg (Nummer in der Liste), ein Satz ('s1') oder das ganze Spiel ('spiel'). Ohne Angabe das, was gerade fertig wurde.
+function statistik(was) {
+  const { s, legs, vorbei } = auswertung(spiel), letztes = legs[legs.length - 1], viele = n => n > 1 && n < Infinity, namen = s.spieler.map(x => x.name);
+  const mitSatz = viele(s.satzZiel), satzTab = mitSatz && s.legZiel > 1, nurEins = s.legZiel === 1 && s.satzZiel === 1;
+  if (was === undefined) was = nurEins || vorbei ? 'spiel' : satzTab && s.satz > letztes.satz ? 's' + letztes.satz : legs.length - 1;
+  const legNr = typeof was === 'number' ? was : legs.length - 1, satzNr = typeof was === 'string' && was[0] === 's' && was !== 'spiel' ? +was.slice(1) : 0;
+  const dabei = was === 'spiel' ? legs : satzNr ? legs.filter(l => l.satz === satzNr) : [legs[legNr]], w = summe(dabei), ende = dabei[dabei.length - 1];
+  const name = l => (mitSatz ? 'Satz ' + l.satz + ', ' : '') + 'Leg ' + l.leg, was2 = was === 'spiel' ? 'das Spiel' : satzNr ? 'Satz ' + satzNr : name(ende);
+  const fertig = was === 'spiel' ? vorbei : satzNr ? s.satz > satzNr : ende.sieger >= 0;
+  $('stattitel').textContent = fertig ? namen[ende.sieger] + ' gewinnt ' + was2 : (was === 'spiel' ? 'Spiel' : was2) + ' bisher';
+  const tab = (t, k) => { const b = mach('button', '', t); b.setAttribute('aria-pressed', k === was); b.onclick = () => statistik(k); return b; };
+  $('statwahl').hidden = nurEins;
+  $('statwahl').replaceChildren(tab(name(legs[legNr]), legNr), ...satzTab ? [...new Set(legs.map(l => l.satz))].map(n => tab('Satz ' + n, 's' + n)) : [], tab('Spiel', 'spiel'));
+  const tabelle = () => { const t = mach('table'); t.zeile = (kopf, werte, sieger) => { const r = mach('tr'); r.append(mach('td', '', kopf), ...werte.map((x, i) => mach('td', i === sieger ? 'sieger' : '', x instanceof Node ? undefined : x === '' ? '–' : x))); werte.forEach((x, i) => { if (x instanceof Node) r.children[i + 1].append(x); }); t.append(r); return r; }; return t; };
+  const t = tabelle(); t.zeile('', namen, fertig ? ende.sieger : -1);
+  t.zeile(s.uhr ? 'Trefferquote' : s.cricket ? 'Treffer pro Runde' : 'Average', w.map(x => schnitt(s, x).replace(/^(Ø|MPR) /, '')));
+  if (s.uhr || s.cricket) t.zeile('Treffer', w.map(x => x.treffer));
+  if (s.cricket) t.zeile('Punkte', w.map(x => x.punkte));
+  if (!s.uhr && !s.cricket) {
+    ['60+', '100+', '140+', '180'].forEach((k, i) => t.zeile(k, w.map(x => x.stufen[i])));
+    t.zeile(spiel.doppel ? 'Checkout-Quote (Doppel)' : 'Checkout-Quote', w.map(x => { if (!x.aufAus) return ''; const e = mach('span', '', Math.round(100 * x.aus / x.aufAus) + ' %'); e.append(mach('small', '', x.aus + ' von ' + x.aufAus)); return e; }));
+    t.zeile('Höchstes Finish', namen.map((_, i) => Math.max(0, ...dabei.filter(l => l.sieger === i).map(l => l.finish)) || ''));
+  }
+  t.zeile('Darts', w.map(x => x.darts)); $('statwerte').replaceChildren(t);
+  $('quoten').hidden = !s.uhr; $('quoten').replaceChildren(...!s.uhr ? [] : w.map((x, n) => {
     const b = mach('div', 'quote'), k = mach('h3'), l = mach('div', 'zahlen');
-    k.append(mach('span', '', x.name), mach('span', '', x.darts ? 'Gesamt ' + schnitt(s, x) + ' (' + x.treffer + ' von ' + x.darts + ')' : 'Noch kein Wurf'));
+    k.append(mach('span', '', namen[n]), mach('span', '', x.darts ? schnitt(s, x) + ' (' + x.treffer + ' von ' + x.darts + ')' : 'Noch kein Wurf'));
     l.append(...x.quote.map((q, i) => quotenFeld(RUNDE_ZIELE[i], q.wurf, q.treffer)));
     b.append(k, l); return b;
   }));
-  $('stattabelle').hidden = s.uhr && s.legZiel === 1 && s.satzZiel === 1;
-  $('stattitel').textContent = s.uhr ? 'Trefferquote' : 'Schnitt pro Leg'; $('stattabelle').replaceChildren(t); $('statistik').hidden = false;
+  // Beim Satz und beim Spiel darunter jedes Leg einzeln, zum Antippen
+  $('stattabelle').hidden = was === legNr || dabei.length < 2;
+  const u = tabelle(); u.zeile('Schnitt pro Leg', namen);
+  dabei.forEach(l => { u.zeile(name(l) + ' ›', l.werte.map(x => schnitt(s, x)), l.sieger).onclick = () => { statistik(legs.indexOf(l)); $('statistik').firstChild.scrollTop = 0; }; });
+  $('stattabelle').replaceChildren(u); $('statistik').hidden = false;
+}
+// Nach jedem Leg von selbst öffnen, kurz nach dem letzten Dart. Der nächste Dart schließt sie wieder, man muss also nichts antippen.
+let legsFertig = null, zusammenZeit = 0;
+function zusammenfassen(s) {
+  const n = s.verlauf.length + (s.zug.sieg ? 1 : 0), vorher = legsFertig, neuesLeg = !s.zug.sieg && s.zug.darts.length > 0; legsFertig = n;
+  if (vorher === null) return;
+  if (n < vorher || (neuesLeg && zusammenZeit)) { clearTimeout(zusammenZeit); zusammenZeit = 0; $('statistik').hidden = true; }
+  if (n <= vorher) return;
+  const id = spiel.id, auf = () => {
+    if (!spiel || spiel.id !== id || legsFertig !== n) return;
+    if (alle('.decke').some(d => !d.hidden && d.id !== 'statistik')) { zusammenZeit = setTimeout(auf, 1000); return; }
+    statistik();
+  };
+  clearTimeout(zusammenZeit); zusammenZeit = setTimeout(auf, 1800);
 }
 const PFEIL = '<svg viewBox="0 0 62 16"><path d="M0 8h26" stroke="#3a3a3a" stroke-width="1.6"/><path d="M24 5.5h20v5H24z" fill="#3a3a3a"/><path d="M42 7l5-6h12l3 7-3 7H47l-5-6z" fill="#3a3a3a"/></svg>';
 $('pfeile').innerHTML = PFEIL.repeat(3);
@@ -456,7 +488,7 @@ function zeigen() {
       if (!s.uhr && !(s.cricket && !a.summe)) l.append(mach('b', '', a.bust ? 'Bust' : '= ' + a.summe));
       if (davor.length && !s.uhr) l.append(mach('small', '', 'davor ' + davor.map(d => d.bust ? 'Bust' : d.summe).join(', ')));
     }
-    t.append(o, mach('div', 'p', wert(s, x)), n, l); t.onclick = statistik; return t;
+    t.append(o, mach('div', 'p', wert(s, x)), n, l); t.onclick = () => statistik(); return t;
   }));
   const weg = !s.uhr && !s.cricket && !z.fertig ? ausmachen(sp.rest, 3 - z.darts.length, spiel.doppel) : null, w = $('tipp'); w.replaceChildren();
   const ich = amZug(s);
@@ -482,7 +514,7 @@ function zeigen() {
   $('weiter').replaceChildren(...z.spielsieg ? ['Nochmal', mach('small', '', 'Neues Spiel')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : fragt(s) ? ['Wirklich?', mach('small', '', s.spieler.length > 1 ? sp.name + ' überspringen' : 'Runde auslassen')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);
   $('zurueck').style.opacity = zurueckGeht() ? 1 : .45; $('daneben').style.opacity = ich ? 1 : .45; $('weiter').style.opacity = ich || z.spielsieg ? 1 : .55;
   if (!ich && !z.spielsieg) $('weiter').replaceChildren(sp.name, mach('small', '', 'ist dran'));
-  liveZeigen();
+  liveZeigen(); zusammenfassen(s);
   netz.senden({ art: 'stand', text: sp.name + ': ' + wert(s, sp) });
 }
 </script><script src="gegner.js?v=2825"></script><script>
