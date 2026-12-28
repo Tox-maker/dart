@@ -3,6 +3,14 @@
 'use strict';
 let bilder = {}; try { bilder = JSON.parse(localStorage.getItem('bilder')) || {}; } catch (e) {}
 
+// Ab wann die Statistik zählt: nach dem Zurücksetzen kommen Spiele von davor nicht wieder
+let ab = {}; try { ab = JSON.parse(localStorage.getItem('statab')) || {}; } catch (e) {}
+const alteStats = name => archiv().filter(([, e]) => e.m !== 'hundert' && e.s.some(x => x.n === name));
+function statsLeeren(name) {
+  ab[name] = Date.now(); merken('statab', ab);
+  for (const [k, e] of alteStats(name)) { e.s = e.s.filter(x => x.n !== name); if (e.s.length) merken(k, e); else localStorage.removeItem(k); }
+}
+
 function archivieren(sp) {
   if (!sp || !sp.id) return;
   const k = 's:' + sp.id;
@@ -13,7 +21,8 @@ function archivieren(sp) {
   const e = { m: sp.modus, z: sp.ziel ? zielName(sp.ziel) : undefined, zz: sp.ziel, ende: z.spielsieg ? 1 : 0, zahl: sp.namen.length, s: s.spieler.map((x, i) => {
     const eigene = s.verlauf.filter(v => v.sieger === i).map(v => v.werte[i].darts);
     return { n: !sp.online ? x.name : x.name === sp.online.ich ? sp.online.profil : null, p: x.punkte, d: x.darts, t: x.treffer, l: eigene.length, w: z.spielsieg && jetzt.dran === i ? 1 : 0, a: x.hoch, b: x.beste, f: x.finish, r: jetzt.uebung ? x.rest : undefined, g: sp.ziel ? x.genau : undefined, o: sp.ziel ? x.orte : undefined, k: eigene.length ? Math.min(...eigene) : 0, q: uhr ? x.quote.map(q => [q.wurf, q.treffer]) : undefined };
-  }).filter(x => opt.spieler.includes(x.n)) };
+  }).filter(x => opt.spieler.includes(x.n) && (sp.modus === 'hundert' || !(ab[x.n] > sp.id))) };
+  if (!e.s.length) { localStorage.removeItem(k); return; }
   try { localStorage.setItem(k, JSON.stringify(e)); } catch (f) { console.warn(f); }
 }
 // Fertige Durchgänge einer Übung, ältester zuerst. w ist das Ergebnis: Punkte, beim Warm-up die Trefferquote
@@ -41,12 +50,13 @@ function umbenennen(alt, neu) {
   for (const [k, e] of archiv()) if (e.s.some(x => x.n === alt)) { e.s.forEach(x => { if (x.n === alt) x.n = neu; }); merken(k, e); }
   opt.spieler = t(opt.spieler); opt.dabei = t(opt.dabei); merken('dart2', opt);
   if (bilder[alt]) { bilder[neu] = bilder[alt]; delete bilder[alt]; merken('bilder', bilder); }
+  if (ab[alt]) { ab[neu] = ab[alt]; delete ab[alt]; merken('statab', ab); }
   const l = lesen('spiel2', null); if (l) { if (l.online) { if (l.online.profil === alt) l.online.profil = neu; } else l.namen = t(l.namen); merken('spiel2', l); }
   return '';
 }
 function loeschen(name) {
   opt.spieler = opt.spieler.filter(n => n !== name); opt.dabei = opt.dabei.filter(n => n !== name); merken('dart2', opt);
-  delete bilder[name]; merken('bilder', bilder);
+  delete bilder[name]; merken('bilder', bilder); delete ab[name]; merken('statab', ab);
   for (const [k, e] of archiv()) if (e.s.some(x => x.n === name)) { e.s = e.s.filter(x => x.n !== name); if (e.s.length) merken(k, e); else localStorage.removeItem(k); }
 }
 // Foto quadratisch zuschneiden und klein speichern
@@ -82,6 +92,7 @@ function profilZeigen(name, zurueck) {
   const block = (titel, l) => { const d = mach('div', 'werte'), k = mach('h3', '', titel), r = mach('div'); r.append(...l); d.append(k, r); return d; };
   gesicht($('profilbild'), name); $('profilname').textContent = name; $('profilname').hidden = false; $('profileingabe').hidden = true; $('profilfehler').textContent = '';
   $('bildweg').hidden = !bilder[name]; $('profilweg').textContent = 'Löschen'; $('profilweg').classList.remove('ernst');
+  $('statweg').hidden = !alteStats(name).length; $('statweg').textContent = 'Stats zurücksetzen'; $('statweg').classList.remove('ernst');
   const teile = [], x = g.x, u = g.u;
   if (g.spiele) teile.push(block('Alle Spiele', [kachel(g.spiele, g.spiele === 1 ? 'Spiel' : 'Spiele'), ...g.duelle ? [kachel(g.siege + ' von ' + g.duelle, 'Duelle gewonnen')] : []]));
   if (x.d) teile.push(block('301, 501, 701', [kachel(komma(3 * x.p / x.d), 'Schnitt pro Aufnahme'), kachel(x.l, 'Legs gewonnen'), kachel(x.b, 'Beste Aufnahme'), kachel(x.f || '–', 'Höchstes Finish'), kachel(x.k ? x.k + ' Darts' : '–', 'Kürzestes 501-Leg'), kachel(x.a[2], 'Mal 180'), kachel(x.a[1], 'Mal 140 bis 179'), kachel(x.a[0], 'Mal 100 bis 139')]));
@@ -136,6 +147,10 @@ function profileStarten() {
   $('profilweg').onclick = () => {
     const b = $('profilweg'); if (!b.classList.contains('ernst')) { b.classList.add('ernst'); b.textContent = 'Wirklich? Bild und Statistik sind dann weg'; return; }
     loeschen(profilName); zu();
+  };
+  $('statweg').onclick = () => {
+    const b = $('statweg'); if (!b.classList.contains('ernst')) { b.classList.add('ernst'); b.textContent = 'Wirklich? Nur „100 auf X“ bleibt'; return; }
+    statsLeeren(profilName); profilZeigen(profilName);
   };
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   archivieren(lesen('spiel2', null)); // das letzte Spiel von vor dem Update mitnehmen
