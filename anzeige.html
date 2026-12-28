@@ -47,7 +47,13 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 .letzte{background:var(--schwarz);margin:0 -24px;padding:3px 24px 0;height:min(7.2vh,58px);display:flex;align-items:center;gap:18px;color:#fff;font-size:min(4.6vh,38px);white-space:nowrap;overflow:hidden}.letzte b{font-weight:400;color:var(--orange)}.letzte small{font-size:.62em;color:#a3a3a3;margin-left:auto}.letzte .leise{font-size:.7em;color:#8d8d8d}
 .v4 .letzte,.v5 .letzte,.v6 .letzte{margin:0 -12px;padding:3px 12px 0;gap:9px;font-size:24px}.v4 .letzte small,.v5 .letzte small,.v6 .letzte small{display:none}.v4 .o,.v5 .o,.v6 .o{font-size:20px}.v4 .o>span,.v5 .o>span,.v6 .o>span{display:none}.v4 .gew,.v5 .gew,.v6 .gew{gap:8px;margin:0}
 #laenge{align-items:center;gap:8px 10px;font-size:28px}#laenge span{padding-top:4px}#laenge .weit{margin-left:28px}#laenge span+button{margin-left:2px}#laenge button{min-width:56px;padding:4px 14px 0}#laenge i,#onlinelaenge i,#umwahl i{width:100%;height:0}#umwahl{justify-content:flex-start;align-items:center;font-size:28px;margin:0}#umwahl button{min-width:56px;height:56px;padding:4px 14px 0;border:0}#umwahl button[aria-pressed=true]{background:var(--rot);color:#fff}#umtext{margin:0;font-size:28px;line-height:1.25}#stand.knopf{border:2px solid var(--rot);border-radius:6px;padding:4px 10px 0;cursor:pointer}#laenge p{width:100%;margin:2px 0 0;text-align:center;font-size:24px;opacity:.9}
-#statwahl{justify-content:flex-start;margin:0}#statwahl button{height:52px;padding:4px 20px 0;border:0}#statwahl button[aria-pressed=true]{background:var(--rot);color:#fff}#statistik .karte{min-width:min(620px,94vw);padding-bottom:0}#statistik .karte>.reihe{position:sticky;bottom:0;background:#fff;padding:10px 0 18px}#statwerte table{position:static;height:auto;table-layout:auto;color:var(--tinte)}#statwerte td{background:#fff!important;font-size:34px;padding:7px 18px 3px;border-bottom:1px solid #d9d0bf;text-align:right;white-space:nowrap}#statwerte td:first-child{text-align:left;font-size:28px;color:#666}#statwerte tr:first-child td{font-size:30px}#statwerte .sieger{color:var(--rot)}#statwerte small{font-size:.65em;color:#777;margin-left:10px}
+#statwahl{justify-content:flex-start;margin:0}#statwahl button{height:52px;padding:4px 20px 0;border:0}#statwahl button[aria-pressed=true]{background:var(--rot);color:#fff}#statistik .karte{min-width:min(620px,94vw);padding-bottom:0}#statinhalt{display:grid;gap:18px;align-content:start;min-width:0}
+#konfetti{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#sieg{background:var(--rot);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;padding:24px;min-width:0}
+#siegbild{font-style:normal;width:150px;height:150px;flex:none;border-radius:50%;border:4px solid #fff;display:grid;place-items:center;font-size:76px;padding-top:8px}#siegname{font-size:min(11vh,84px);line-height:1;max-width:100%;overflow-wrap:anywhere}#siegtext{font-size:34px}#siegstand{font-size:min(17vh,130px);line-height:.95;margin-top:8px}#siegstand.viele{font-size:40px;line-height:1.2}#sieglegs{font-size:28px;margin-bottom:14px}#sieg button{width:100%;max-width:320px;height:58px;color:var(--tinte);flex:none}
+#statistik.finale .karte{width:96vw;max-width:1300px;height:94vh;padding:0;gap:0;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);overflow:hidden}#statistik.finale #statinhalt{overflow:auto;padding:24px}#statistik.finale #statinhalt>.reihe,#statistik.finale #stattitel{display:none}#statistik.finale #sieg{overflow:auto;justify-content:safe center}
+@media(max-aspect-ratio:1/1){#statistik.finale .karte{grid-template-columns:minmax(0,1fr);overflow:auto;display:block}#statistik.finale #statinhalt{overflow:visible}}
+@keyframes sieg{0%{transform:scale(0) rotate(-12deg);opacity:0}65%{transform:scale(1.18) rotate(3deg);opacity:1}100%{transform:none}}#statistik.jubel #siegbild,#statistik.jubel #siegname,#statistik.jubel #siegtext,#statistik.jubel #siegstand{animation:sieg .7s ease-out both}#statistik.jubel #siegname{animation-delay:.25s}#statistik.jubel #siegtext{animation-delay:.45s}#statistik.jubel #siegstand{animation-delay:.75s}@media(prefers-reduced-motion:reduce){#statistik.jubel *{animation:none!important}}
+#statinhalt>.reihe{position:sticky;bottom:0;background:#fff;padding:10px 0 18px}#statwerte table{position:static;height:auto;table-layout:auto;color:var(--tinte)}#statwerte td{background:#fff!important;font-size:34px;padding:7px 18px 3px;border-bottom:1px solid #d9d0bf;text-align:right;white-space:nowrap}#statwerte td:first-child{text-align:left;font-size:28px;color:#666}#statwerte tr:first-child td{font-size:30px}#statwerte .sieger{color:var(--rot)}#statwerte small{font-size:.65em;color:#777;margin-left:10px}
 #stattabelle table{position:static;height:auto;table-layout:auto;color:var(--tinte)}#stattabelle td{background:#fff!important;font-size:30px;padding:10px 22px 6px;border-bottom:1px solid #d9d0bf;text-align:right}#stattabelle td:first-child{text-align:left}#stattabelle tr:first-child td{font-size:26px;color:#777}#stattabelle tr+tr{cursor:pointer}#stattabelle td.sieger{color:var(--rot)}
 #ausbild{position:relative}#ausbild canvas{display:block;max-width:100%;max-height:62vh;background:#222;touch-action:none;margin:0 auto}#austext{font-size:32px;min-height:2.1em;line-height:1.05;display:flex;align-items:center}
 .quote h3{font-size:32px;font-weight:400;margin:0 0 8px;display:flex;justify-content:space-between;gap:30px}.quote h3 span:last-child{color:var(--rot)}.zahlen{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.zahlen div{border-radius:6px;padding:8px 10px 5px;min-width:88px;display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:baseline;column-gap:4px;font-size:30px;white-space:nowrap;background:#ece7dd}.zahlen .z{font-size:20px;opacity:.75}.zahlen small{grid-column:1/-1;font-size:17px;opacity:.75}@media(max-width:900px){.zahlen{grid-template-columns:repeat(5,1fr)}}
@@ -105,7 +111,7 @@ table{border-collapse:collapse;width:100%;height:100%;table-layout:fixed;positio
 <div class="reihe"><input id="onlinecode" maxlength="8" placeholder="Code" aria-label="Code vom Mitspieler" autocomplete="off" autocapitalize="characters"><button id="onlinemit">Mitspielen</button></div></div>
 <div id="onlinewarten" hidden><span id="onlineraum"></span></div><p id="onlinetext" role="status"></p><div class="reihe"><button class="haupt" id="onlineteilen" hidden>Link schicken</button><button id="onlinezu">Abbrechen</button></div></div></div>
 <div class="decke" id="umfenster" hidden><div class="karte"><h2>Legs und Sätze ändern</h2><div class="arten" id="umwahl"></div><p id="umtext"></p><div class="reihe"><button class="haupt" id="umja">Übernehmen</button><button data-zu>Abbrechen</button></div></div></div>
-<div class="decke" id="statistik" hidden><div class="karte"><h2 id="stattitel"></h2><div class="arten" id="statwahl"></div><div id="statwerte"></div><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div>
+<div class="decke" id="statistik" hidden><div class="karte"><div id="sieg" hidden><i id="siegbild"></i><div id="siegname"></div><div id="siegtext">gewinnt das Spiel</div><div id="siegstand"></div><div id="sieglegs"></div><button class="haupt" id="revanche">Revanche</button><button id="siegmenue">Zum Menü</button><button data-zu>Dart korrigieren</button></div><div id="statinhalt"><h2 id="stattitel"></h2><div class="arten" id="statwahl"></div><div id="statwerte"></div><div id="quoten" style="display:grid;gap:20px"></div><div id="stattabelle"></div><div class="reihe"><button class="haupt" data-zu>Schließen</button></div></div></div><canvas id="konfetti" hidden></canvas></div>
 <div class="decke" id="clipfenster" hidden><div class="karte"><h2 id="cliptitel"></h2><div class="reihe" id="clipliste"></div><video id="clipfilm" controls playsinline></video><p id="cliptext"></p><div class="reihe"><button class="haupt" id="teilen">In Galerie sichern</button><button data-zu>Schließen</button></div></div></div>
 
 <script src="schrift.js"></script><script src="erkennung.js?v=2824"></script><script src="peerjs.js"></script><script src="qr.js"></script><script src="verbindung.js?v=2821"></script><script src="spiel.js?v=2827"></script><script src="profile.js?v=2821"></script><script src="schnitt.js?v=2817"></script><script src="clip.js?v=2822"></script>
@@ -273,7 +279,7 @@ function sagen(t) {
 const FARBEN = ['#3f6f8f', '#1aa583', '#8a5a9c', '#c77a1e', '#5a5a5a', '#a2473f', '#4f7a3a', '#2f7fd6'];
 const farbe = n => FARBEN[[...n].reduce((s, c) => s * 31 + c.charCodeAt(0) >>> 0, 7) % FARBEN.length];
 function kopf(n, unter, hinter) { const b = mach('button', 'kopfbild'), i = mach('i', '', unter); i.style.background = hinter; b.append(i, mach('span', '', n)); return b; }
-function menue() { seite('menue'); const l = lesen('spiel2', null); $('fortsetzen').disabled = !l; $('fortsetzen').style.opacity = l ? 1 : .5; $('fortsetzen').lastChild.textContent = l ? titel(l) + ', ' + l.namen.join(' gegen ') : 'Noch kein Spiel'; }
+function menue() { seite('menue'); const l = lesen('spiel2', null); $('fortsetzen').disabled = !l; $('fortsetzen').style.opacity = l ? 1 : .5; $('fortsetzen').firstChild.textContent = l && berechnen(l).zug.spielsieg ? 'Letztes Ergebnis' : 'Weiterspielen'; $('fortsetzen').lastChild.textContent = l ? titel(l) + ', ' + l.namen.join(' gegen ') : 'Noch kein Spiel'; }
 const titel = s => s.modus === 'uhr' ? 'Rund um die Uhr' : s.modus === 'cricket' ? 'Cricket' : '' + s.modus;
 alle('[data-art]').forEach(b => b.onclick = () => { art = b.dataset.art; wahl(); });
 $('zumenue').onclick = menue; $('ende').onclick = () => { clip.zug(null); spiel = null; gegner.aus(); menue(); };
@@ -304,7 +310,7 @@ function oeffnen(s) {
   spiel = s; auswahl = -1; legsFertig = null; clearTimeout(zusammenZeit); zusammenZeit = 0; $('statistik').hidden = true; seite('spiel'); wachHalten(); $('titel').textContent = titel(s);
   $('regel').hidden = typeof s.modus !== 'number'; $('regel').textContent = s.doppel ? 'Doppel aus' : 'Beliebig aus';
   $('feld').replaceChildren(s.modus === 'cricket' ? mach('table') : scheibe.svg, live, $('livetext'));
-  netz.senden({ art: 'neu' }); netz.senden({ art: 'hallo' }); zeigen();
+  netz.senden({ art: 'neu' }); netz.senden({ art: 'hallo' }); zeigen(); if (berechnen(s).zug.spielsieg) statistik();
   const a = opt.aufnahme; if (a && (a.kamera || a.mikro) && !clip.will.kamera && !clip.will.mikro) aufnahme({ ...a });
 }
 $('ton').onclick = () => { opt.ton = !opt.ton; merken('dart2', opt); if (!opt.ton) speechSynthesis.cancel(); zeigen(); };
@@ -334,15 +340,13 @@ function dartAnsagen(vorher, f) {
 }
 const gewinn = s => s.zug.spielsieg ? 'gewinnt das Spiel' : s.zug.satzsieg && s.satzZiel > 1 ? 'gewinnt den Satz' : 'gewinnt das Leg';
 function weiter(vonHand) {
-  if (berechnen(spiel).zug.spielsieg) { // Spiel ist vorbei: erst auf Knopfdruck gibt es eine Revanche
-    if (vonHand) { oeffnen({ ...spiel, id: Date.now(), namen: [...spiel.namen.slice(1), spiel.namen[0]], ereignisse: [] }); geaendert(); sagen('Game on'); }
-    return;
-  }
+  if (berechnen(spiel).zug.spielsieg) { if (vonHand) statistik(); return; } // Spiel ist vorbei: eine Revanche gibt es nur im Endbildschirm
   if (!amZug(berechnen(spiel))) return;
   spiel.ereignisse.push({ art: 'weiter', von: seiteVon() }); geaendert(); auswahl = -1; $('korrektur').hidden = true;
   if (vonHand) netz.senden({ art: 'neu' });
   weiterAnsagen(); zeigen();
 }
+function revanche() { oeffnen({ ...spiel, id: Date.now(), namen: [...spiel.namen.slice(1), spiel.namen[0]], ereignisse: [] }); geaendert(); sagen('Game on'); }
 function weiterAnsagen() {
   const s = berechnen(spiel), sp = s.spieler[s.dran];
   if (!s.uhr && !s.cricket && ausmachen(sp.rest, 3, spiel.doppel)) sagen(sp.name + ', du brauchst ' + sp.rest);
@@ -446,9 +450,35 @@ function statistik(was) {
   // Beim Satz und beim Spiel darunter jedes Leg einzeln, zum Antippen
   $('stattabelle').hidden = was === legNr || dabei.length < 2;
   const u = tabelle(); u.zeile('Schnitt pro Leg', namen);
-  dabei.forEach(l => { u.zeile(name(l) + ' ›', l.werte.map(x => schnitt(s, x)), l.sieger).onclick = () => { statistik(legs.indexOf(l)); $('statistik').firstChild.scrollTop = 0; }; });
-  $('stattabelle').replaceChildren(u); $('statistik').hidden = false;
+  dabei.forEach(l => { u.zeile(name(l) + ' ›', l.werte.map(x => schnitt(s, x)), l.sieger).onclick = () => { statistik(legs.indexOf(l)); $('statistik').firstChild.scrollTop = $('statinhalt').scrollTop = 0; }; });
+  $('stattabelle').replaceChildren(u); finale(s, legs, vorbei); $('statistik').hidden = false;
 }
+// Spielende: Sieger, Ergebnis und Konfetti, daneben die Werte vom ganzen Spiel
+function finale(s, legs, vorbei) {
+  const f = $('statistik'), neu = vorbei && f.hidden; f.classList.toggle('finale', vorbei); $('sieg').hidden = !vorbei;
+  if (!neu) { if (!vorbei) f.classList.remove('jubel'); return; }
+  const sieger = legs[legs.length - 1].sieger, name = s.spieler[sieger].name, zu2 = s.spieler.length === 2, allein = s.spieler.length < 2;
+  const gewonnen = s.spieler.map((_, i) => legs.filter(l => l.sieger === i).length), mitSatz = s.satzZiel > 1, haupt = mitSatz ? s.spieler.map(x => x.saetze) : gewonnen;
+  gesicht($('siegbild'), name); $('siegname').textContent = name; $('siegtext').textContent = allein ? 'hat es geschafft' : 'gewinnt das Spiel';
+  const reihe = zu2 ? [sieger, 1 - sieger] : s.spieler.map((_, i) => i).sort((a, b) => haupt[b] - haupt[a]); // Sieger zuerst
+  $('siegstand').hidden = allein; $('siegstand').className = zu2 ? '' : 'viele'; $('siegstand').textContent = zu2 ? reihe.map(i => haupt[i]).join(' : ') : reihe.map(i => s.spieler[i].name + ' ' + haupt[i]).join(' · ');
+  $('sieglegs').textContent = allein ? '' : (mitSatz ? 'Sätze' : 'Legs') + (zu2 ? ' gegen ' + s.spieler[1 - sieger].name : '') + (mitSatz && zu2 && s.legZiel > 1 ? ', Legs ' + reihe.map(i => gewonnen[i]).join(' : ') : '');
+  f.classList.add('jubel'); konfetti();
+}
+function konfetti() {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const c = $('konfetti'), g = c.getContext('2d'), los = performance.now(), F = ['#eda526', '#e5c180', '#1aa583', '#f4ebdc', '#ffffff', '#e0524f']; c.hidden = false; c.width = innerWidth; c.height = innerHeight;
+  const l = Array.from({ length: 170 }, (_, i) => ({ x: i % 2 ? 0 : c.width, y: c.height * .75, vx: (i % 2 ? 1 : -1) * (.15 + Math.random() * .75) * c.width, vy: -(.7 + Math.random() * .9) * c.height, d: Math.random() * 6, r: 5 + Math.random() * 9, t: Math.random() * .9, f: F[i % F.length] }));
+  const lauf = jetzt => {
+    const t = (jetzt - los) / 1000; g.clearRect(0, 0, c.width, c.height);
+    if (t > 5 || $('statistik').hidden) { c.hidden = true; return; }
+    for (const k of l) { const z = t - k.t; if (z < 0) continue; const b = (1 - Math.exp(-1.6 * z)) / 1.6, x = k.x + k.vx * b, y = k.y + k.vy * b + .13 * c.height * z * z; g.save(); g.translate(x, y); g.rotate(k.d + z * 5); g.scale(1, Math.cos(z * 7 + k.d)); g.fillStyle = k.f; g.fillRect(-k.r, -k.r / 2, 2 * k.r, k.r); g.restore(); }
+    requestAnimationFrame(lauf);
+  };
+  requestAnimationFrame(lauf);
+}
+$('revanche').onclick = () => { $('statistik').hidden = true; revanche(); };
+$('siegmenue').onclick = () => { $('statistik').hidden = true; $('ende').click(); };
 // Nach jedem Leg von selbst öffnen, kurz nach dem letzten Dart. Der nächste Dart schließt sie wieder, man muss also nichts antippen.
 let legsFertig = null, zusammenZeit = 0;
 function zusammenfassen(s) {
@@ -511,7 +541,7 @@ function zeigen() {
     titel: { name: sp.name, darts: z.darts.map(d => dartName(d.feld)).join(' ') + (s.uhr || (s.cricket && !z.summe) ? '' : z.bust ? ' Bust' : ' = ' + z.summe) } });
   scheibe.zeige(s.uhr && !z.fertig ? RUNDE_ZIELE[sp.rest] : 0);
   punkteZeigen(scheibe.marken, z.darts); punkteZeigen(gross.marken, z.darts); neuNr = -1;
-  $('weiter').replaceChildren(...z.spielsieg ? ['Nochmal', mach('small', '', 'Neues Spiel')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : fragt(s) ? ['Wirklich?', mach('small', '', s.spieler.length > 1 ? sp.name + ' überspringen' : 'Runde auslassen')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);
+  $('weiter').replaceChildren(...z.spielsieg ? ['Ergebnis', mach('small', '', 'Spiel ist vorbei')] : z.sieg ? z.satzsieg && s.satzZiel > 1 ? ['Nächster', mach('small', '', 'Satz')] : ['Nächstes', mach('small', '', 'Leg')] : fragt(s) ? ['Wirklich?', mach('small', '', s.spieler.length > 1 ? sp.name + ' überspringen' : 'Runde auslassen')] : ['Weiter', mach('small', '', s.spieler.length > 1 ? 'Nächster Spieler' : 'Nächste Runde')]);
   $('zurueck').style.opacity = zurueckGeht() ? 1 : .45; $('daneben').style.opacity = ich ? 1 : .45; $('weiter').style.opacity = ich || z.spielsieg ? 1 : .55;
   if (!ich && !z.spielsieg) $('weiter').replaceChildren(sp.name, mach('small', '', 'ist dran'));
   liveZeigen(); zusammenfassen(s);
