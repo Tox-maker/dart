@@ -63,7 +63,7 @@ function gitterSenden() { if (eichen) netz.senden({ art: 'gitter', b: B, h: H, p
 function mitteSenden() {
   if (!punkte || eichen || auf) return;
   const h = homographie(EICHPUNKTE, punkte), m = abbilden(h, 0, 0);
-  netz.senden({ art: 'mitte', b: B, x: m.x, y: m.y, r: Math.max(...punkte.map(p => Math.hypot(p.x - m.x, p.y - m.y))) });
+  netz.senden({ art: 'mitte', b: B, h: H, p: punkte.map(p => ({ x: p.x, y: p.y })), x: m.x, y: m.y, r: Math.max(...punkte.map(p => Math.hypot(p.x - m.x, p.y - m.y))) });
 }
 const TEXT = { aufstellen: 'Aufstellen', einrichten: 'Einrichten', warten: 'Prüft Scheibe', bereit: 'Bereit', dart: 'Bereit', verdeckt: 'Etwas ist im Bild', ziehen: 'Darts ziehen' };
 function anzeigen() { $('status').textContent = online ? TEXT[zustand] : 'Suche das iPad'; }
