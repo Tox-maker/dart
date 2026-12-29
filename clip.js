@@ -1,35 +1,9 @@
 // Nimmt auf dem iPad auf (Scheibe vom Handy, auf Wunsch dazu die iPad-Kamera) und schneidet daraus einen Clip pro Spielzug. Die letzten 3 bleiben im Speicher.
 'use strict';
 const VOR = 4, NACH = 1.5; // Sekunden vor dem ersten und nach dem letzten gezählten Dart
-// Zieht die schräg gefilmte Scheibe gerade: rechnet jeden Bildpunkt über das Gitter vom Handy um, auf der Grafikkarte.
-class Gerade {
-  constructor() {
-    const c = this.c = document.createElement('canvas'), g = this.g = c.getContext('webgl', { alpha: false, preserveDrawingBuffer: true }); if (!g) return;
-    c.addEventListener('webglcontextlost', () => { this.p = null; });
-    const p = g.createProgram(), teil = (art, text) => { const s = g.createShader(art); g.shaderSource(s, text); g.compileShader(s); g.attachShader(p, s); };
-    teil(g.VERTEX_SHADER, 'attribute vec2 a;varying vec2 u;uniform vec2 halb;void main(){u=a*halb*vec2(1.,-1.);gl_Position=vec4(a,0.,1.);}');
-    teil(g.FRAGMENT_SHADER, 'precision highp float;varying vec2 u;uniform mat3 m;uniform sampler2D b;void main(){vec3 q=m*vec3(u,1.);vec2 t=q.xy/q.z;gl_FragColor=q.z>0.&&t.x>=0.&&t.x<=1.&&t.y>=0.&&t.y<=1.?texture2D(b,t):vec4(.09,.1,.13,1.);}');
-    g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return; g.useProgram(p); this.p = p;
-    g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
-    const a = g.getAttribLocation(p, 'a'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0);
-    g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [n, w] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, n, w);
-  }
-  // m: Gitter vom Handy, mm: Millimeter pro Bildpunkt. Liefert die fertige Fläche oder null.
-  bild(v, m, b, h, mm) {
-    const g = this.g; if (!this.p || !m || !m.p || !m.h) return null;
-    const q = homographie(EICHPUNKTE, m.p); if (!q) return null;
-    if (this.c.width !== b || this.c.height !== h) { this.c.width = b; this.c.height = h; g.viewport(0, 0, b, h); }
-    try {
-      g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, v);
-      const [x, y, z] = [0, 1, 2].map(i => [q[i] / m.b, q[3 + i] / m.h, q[6 + i]]), f = z[2] < 0 ? -1 : 1;
-      g.uniformMatrix3fv(g.getUniformLocation(this.p, 'm'), false, [...x, ...y, ...z].map(n => n * f));
-      g.uniform2f(g.getUniformLocation(this.p, 'halb'), b * mm / 2, h * mm / 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); return this.c;
-    } catch (e) { this.p = null; return null; }
-  }
-}
 class Clip {
   constructor(flaeche, text) {
-    this.c = flaeche; this.c.width = 1280; this.c.height = 720; this.g = flaeche.getContext('2d'); this.text = text; this.hoch = false; this.gerade = null;
+    this.c = flaeche; this.c.width = 1280; this.c.height = 720; this.g = flaeche.getContext('2d'); this.text = text; this.hoch = false;
     this.scheibe = this.film(); this.ich = this.film(); this.ichStrom = null; this.will = { kamera: false, mikro: false }; this.klang = null; this.pegel = 0; this.laut = 0; this.mitFilter = false; this.tonFehl = 0; this.mitte = null; this.auf = null; this.einfach = false; this.fehler = ''; this.laufend = null; this.fertige = []; this.typ = '';
     if (window.MediaRecorder) this.typ = ['video/mp4;codecs=avc1.640028,mp4a.40.2', 'video/mp4', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '';
     this.einfach = !window.VideoEncoder; this.ton = null; this.pannen = 0;
@@ -143,8 +117,8 @@ class Clip {
     if (zwei) { const i = this.ich; this.fuellen(i, 0, 0, b, o, i.videoWidth * .525, i.videoHeight * .41, i.videoHeight * .62); }
     if (gast) { const s = Math.min(b, h); g.drawImage(v, (b - s) / 2, y + (h - s) / 2, s, s); }
     else {
-      const f = m && (this.gerade = this.gerade || new Gerade()).bild(v, m, b, h, zwei ? .69 : .65);
-      if (f) g.drawImage(f, 0, y); else { const k = m ? v.videoWidth / m.b : 1; this.fuellen(v, 0, y, b, h, m && m.x * k, m && m.y * k, m && m.r * 2.75 * k * (zwei ? 1 : h / b)); }
+      const k = m ? v.videoWidth / m.b : 1; // Ansicht wie vom Handy gefilmt, nur so zugeschnitten, dass der ganze Zahlenring drauf ist
+      this.fuellen(v, 0, y, b, h, m && m.x * k, m && m.y * k, m && m.r * 3 * k * Math.max(1, h / b));
     }
     if (!t) return; const u = zwei ? o : 1280 - leiste, z = u + 47;
     g.fillStyle = '#bd302f'; g.fillRect(0, u, b, leiste); g.fillStyle = '#fff'; g.textBaseline = 'middle';
@@ -294,7 +268,7 @@ class Clip {
   // Für den Bericht
   get stand() {
     const o = this.auf, b = o && !o.einfach && o.schnitt.bild, s = this.tonSpur(this.ton);
-    return `Clip v21 ${this.hoch ? 'hoch' + (this.gerade && this.gerade.p && this.mitte && this.mitte.p ? ' gerade' : ' schräg') : 'quer'} ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'} Mikro ${this.will.mikro ? (this.klang ? this.klang.x.state : 'ohne Mischer') + ' ' + this.pegel.toFixed(4) + (this.mitFilter ? ' Filter' : '') + ' neu ' + (this.hilfe.m || 0) : 'aus'}, Clips ${this.fertige.length}, Pannen ${this.pannen}, Handybild ${this.pulsS.rate}/s neu ${this.hilfe.s}, iPad-Kamera ${this.will.kamera ? this.pulsI.rate + '/s' : 'aus'} neu ${this.hilfe.i} ${this.fehler}`;
+    return `Clip v22 ${this.hoch ? 'hoch' : 'quer'} ${this.einfach ? 'einfach ' + this.typ : o && o.codec || 'startet'}, ${b ? b.proben.length + ' Bilder in ' + (o.schnitt.ende - o.schnitt.anfang).toFixed(1) + ' s' : 'keine Bilder'}, Ton ${s ? this.versatz(this.ton).toFixed(1) : 'nein'} Mikro ${this.will.mikro ? (this.klang ? this.klang.x.state : 'ohne Mischer') + ' ' + this.pegel.toFixed(4) + (this.mitFilter ? ' Filter' : '') + ' neu ' + (this.hilfe.m || 0) : 'aus'}, Clips ${this.fertige.length}, Pannen ${this.pannen}, Handybild ${this.pulsS.rate}/s neu ${this.hilfe.s}, iPad-Kamera ${this.will.kamera ? this.pulsI.rate + '/s' : 'aus'} neu ${this.hilfe.i} ${this.fehler}`;
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) clip.sichtbar = performance.now(); });
